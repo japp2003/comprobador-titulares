@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "verificalacifra": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "comprobador.servidor_mcp"]
+    }
+  }
+}

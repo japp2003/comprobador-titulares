@@ -203,22 +203,25 @@ def sobrantes(serie: Serie, fijos: set[str], frase: set[str]) -> list[str]:
     return raras
 
 
-def candidatas(frase: str, dicho: Dicho, tablas: list[Tabla], ine: INE) -> list[Serie]:
+def candidatas(frase: str, dicho: Dicho | None, tablas: list[Tabla], ine: INE) -> list[Serie]:
+    """Las series de esas tablas que mejor encajan. Sin `dicho`, valen todas las unidades."""
     dichas = set(palabras(frase)) | set(re.findall(r"\d+", frase))
     with ThreadPoolExecutor(6) as ex:
         listas = list(ex.map(ine.series, tablas))
     elegidas: dict[str, tuple[int, bool, int, Serie]] = {}
     # Con año, mejor la serie anual; sin año, la que tenga el dato más reciente.
-    quiere_anual = dicho.anio is not None
+    quiere_anual = dicho is None or dicho.anio is not None
     for puesto, series in enumerate(listas):
         if not series:
             continue
-        quiere_cambio = dicho.es_cambio and dicho.unidad == "porcentaje"
-        series = [
-            s
-            for s in series
-            if misma_unidad(s, dicho) and bool(re.search(CAMBIO, s.nombre, re.I)) == quiere_cambio
-        ]
+        if dicho:
+            quiere_cambio = dicho.es_cambio and dicho.unidad == "porcentaje"
+            series = [
+                s
+                for s in series
+                if misma_unidad(s, dicho)
+                and bool(re.search(CAMBIO, s.nombre, re.I)) == quiere_cambio
+            ]
         partes = [set(trozos(s.nombre)) for s in series]
         fijos = set.intersection(*partes) if partes else set()
         puntuadas = sorted(

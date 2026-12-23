@@ -51,7 +51,7 @@ modelo ponga sin que estén en el texto.
 - [x] INE como segunda fuente: meses y trimestres de España
 - [x] RAG con PostgreSQL y pgvector sobre el catálogo de tablas del INE
 - [ ] Notas metodológicas para detectar lo engañoso
-- [ ] Servidor MCP sobre Eurostat
+- [x] Servidor MCP con el verificador, la búsqueda y los datos del INE
 - [x] Agente con LangGraph que une las piezas
 - [ ] Trazas con Langfuse y Docker
 - [ ] Despliegue en Azure
@@ -192,6 +192,43 @@ python scripts/crear_conceptos.py                # rehace las cifras, unos 9 min
 python scripts/evaluar_series.py ajuste prueba agente conceptos final
 python scripts/evaluar_series.py huecos          # añade «sinfiltro» para comparar
 ```
+
+## Servidor MCP
+
+[MCP](https://modelcontextprotocol.io) permite que otro asistente (Claude, por ejemplo) use el verificador
+sin copiar su código. Usa el mismo agente y los mismos datos que la página.
+
+| Herramienta | Qué hace |
+|---|---|
+| `comprobar_frase` | Da el veredicto con su fuente o las series entre las que hay que elegir |
+| `confirmar_serie` | Termina la comprobación con la serie elegida |
+| `buscar_series` | Busca series del INE por tema, sin enseñar los datos |
+| `leer_dato` | Lee el dato de un año, o el último, y su enlace |
+
+```bash
+pip install -e ".[rag,mcp]"
+sh scripts/base_datos.sh arrancar    # y Ollama abierto
+```
+
+Claude Code lo encuentra solo: el proyecto trae un `.mcp.json` que usa `.venv`. Al abrir una sesión en esta
+carpeta pide permiso para arrancarlo. En otro asistente, con la ruta completa al Python del entorno:
+
+```json
+{"mcpServers": {"verificalacifra": {
+  "command": "/ruta/al/entorno/bin/python",
+  "args": ["-m", "comprobador.servidor_mcp"]}}}
+```
+
+- **Va por la entrada y la salida estándar**, sin abrir ningún puerto: solo lo usa el programa que lo arranca.
+- **`leer_dato` solo acepta series del catálogo o que haya dado `buscar_series`**: un código inventado no
+  llega al INE.
+- **Quien debe elegir la serie es la persona.** En la página lo garantiza el código; aquí solo se le pide al
+  asistente, que podría elegir por su cuenta.
+- **Con un asistente en la nube ya no es todo local:** ve la frase y las respuestas.
+- `buscar_series` no está medido y a veces mete series que no vienen a cuento ("precio de la vivienda"
+  devuelve también tramos de ingresos). Por eso avisa al asistente de que lo compruebe.
+- Probado con el cliente oficial de MCP para Python y, con dos frases, desde Claude Code: dio el veredicto de
+  una y en la otra preguntó qué serie usar. Son dos pruebas, no una medida.
 
 ## Limitaciones
 

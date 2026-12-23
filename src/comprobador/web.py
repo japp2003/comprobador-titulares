@@ -1,6 +1,5 @@
 """Chat local: python -m comprobador.web y abre http://127.0.0.1:8000"""
 
-import logging
 from pathlib import Path
 
 import uvicorn
@@ -8,29 +7,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from .arranque import abrir_agente, datos
 from .chat import Mensaje, Respuesta, responder
-from .eurostat import Instantanea
 from .extraer import ModeloNoDisponible
-from .series import INE
 
-DATOS = Path(__file__).parents[2] / "datos"
 app = FastAPI(title="Comprobador de titulares")
-datos = Instantanea.cargar(DATOS / "eurostat.json", DATOS / "ine.json")
-registro = logging.getLogger("uvicorn.error")
-
-
-def abrir_agente():
-    """Sin base de datos o LangGraph el chat funciona igual, pero solo con las series fijas."""
-    try:
-        from .agente import Agente
-        from .rag import Semantico, SemanticoConceptos
-
-        return Agente(datos, Semantico(), SemanticoConceptos(), INE())
-    except Exception as e:
-        registro.warning("Sin agente (%s). ¿Está arrancada la base?", type(e).__name__)
-        return None
-
-
 agente = abrir_agente()
 
 

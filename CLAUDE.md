@@ -26,7 +26,7 @@ etiquetas): su resultado será algo optimista. Haz la medida limpia con titulare
 RAG y agente LangGraph hechos y medidos: busca tablas y cifras del INE, propone hasta 3 series, el usuario
 elige y juzga. Última medida limpia: la buena está entre las propuestas en 8 de 12, y si el INE no tiene la
 respuesta se calla en 12 de 14 (sin el filtro: 10 de 12 y 5 de 14). Punto débil: series muy parecidas.
-**No hay MCP**, y el chat no detecta lo engañoso.
+Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde Claude Code. El chat no detecta lo engañoso.
 
 | Ruta | Qué hace |
 |---|---|
@@ -36,6 +36,9 @@ respuesta se calla en 12 de 14 (sin el filtro: 10 de 12 y 5 de 14). Punto débil
 | `src/comprobador/nombres.py` | Glosario a mano que aclara los nombres de las series del INE |
 | `src/comprobador/redactar.py` | Escribe la respuesta en frases normales, con plantillas y sin LLM |
 | `src/comprobador/web.py`, `chat.html` | FastAPI y página: `python -m comprobador.web` |
+| `src/comprobador/servidor_mcp.py` | 4 herramientas MCP por stdio: `python -m comprobador.servidor_mcp`. Sin `print()` |
+| `.mcp.json` | Conecta el servidor a Claude Code. Usa `.venv/bin/python` |
+| `src/comprobador/arranque.py` | Datos y agente que comparten la página y el servidor MCP |
 | `src/comprobador/eurostat.py` | Instantánea local y descarga de la API |
 | `src/comprobador/ine.py`, `datos/ine.json` | Economía, población y migraciones de España, desde 2002 |
 | `src/comprobador/buscar.py`, `datos/catalogo_ine.jsonl` | Catálogo de 3.815 tablas y búsqueda por palabras (BM25), que es la referencia |
@@ -55,7 +58,7 @@ respuesta se calla en 12 de 14 (sin el filtro: 10 de 12 y 5 de 14). Punto débil
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,rag]"
+pip install -e ".[dev,rag,mcp]"
 sh scripts/base_datos.sh arrancar && python -m comprobador.rag   # vectores, unos 3 minutos
 python scripts/evaluar_busqueda.py
 pytest -q && ruff check .
@@ -91,6 +94,8 @@ python -m comprobador E03 E21
 15. **Una serie solo se propone si el modelo da al menos 0,3 de probabilidad a que mida lo mismo** (`UMBRAL`).
    Fijado con 94 frases usadas. Pedirle qué organismo publica el dato no servía: respondía al azar.
 16. **El LLM no escribe nombres de series ni respuestas:** cambiaba lo que miden. Glosario y plantillas.
+17. **MCP por stdio y con el agente dentro**, no solo la lectura de datos: así las reglas son las mismas. La
+   elección de la persona aquí solo se pide en la descripción; el código no puede exigirla.
 
 ## Pendiente antes de seguir
 
@@ -117,7 +122,7 @@ python -m comprobador E03 E21
    serie corresponde a cada frase, en vez de reglas a mano. Añade notas metodológicas para detectar lo
    engañoso. Mide la recuperación y compárala con las reglas; si no mejora, dilo en el README.
 4. **Agente con LangGraph** (hecho): extraer → buscar serie → consultar → verificar → veredicto con cita.
-   **Servidor MCP** propio sobre `eurostat.py` e `ine.py`.
+   **Servidor MCP** propio (hecho).
    Después: transcripción de un debate → tabla de frases comprobadas. Frases de todos los partidos y
    mismas reglas para todos. Interior (entradas irregulares) publica PDF y bloquea la lectura
    automática: descarga a mano.
