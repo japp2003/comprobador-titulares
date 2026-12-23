@@ -1,0 +1,45 @@
+{"id": "B01", "parte": "prueba", "frase": "Hay menos gente en el paro que nunca", "tablas": {"EPA": "^parados por sexo|^parados por grupo|tasas de paro por"}}
+{"id": "B02", "parte": "ajuste", "frase": "Uno de cada cuatro jóvenes no encuentra trabajo", "tablas": {"EPA": "tasas de paro.*edad|parados por.*grupo de edad"}}
+{"id": "B03", "parte": "ajuste", "frase": "Tenemos récord de gente trabajando", "tablas": {"EPA": "^ocupados por (sexo|grupo de edad)"}}
+{"id": "B04", "parte": "ajuste", "frase": "Los contratos temporales se han desplomado con la reforma laboral", "tablas": {"EPA": "asalariados.*tipo de contrato|temporal"}}
+{"id": "B05", "parte": "ajuste", "frase": "Los sueldos no han subido ni un euro", "tablas": {"ETCL": "coste salarial", "EAES": "medias y percentiles|sexo y", "EPA": "salario|decil", "IPT": "."}}
+{"id": "B06", "parte": "ajuste", "frase": "Las mujeres siguen cobrando menos que los hombres", "tablas": {"EAES": "sexo", "EPA": "salario.*sexo|decil.*sexo", "MYH": "salari|ganancia|brecha"}}
+{"id": "B07", "parte": "ajuste", "frase": "Cada vez más trabajadores cobran el salario mínimo", "tablas": {"EAES": "SMI|salario mínimo"}}
+{"id": "B08", "parte": "ajuste", "frase": "Los alquileres están por las nubes", "tablas": {"IPVA": "índices nacionales", "IRAV": "."}}
+{"id": "B09", "parte": "prueba", "frase": "Se firman más hipotecas a tipo fijo que variable", "tablas": {"HPT": "tipo de interés$|según tipo de interés"}}
+{"id": "B10", "parte": "ajuste", "frase": "Los bancos cobran cada vez más por prestarte para una casa", "tablas": {"HPT": "tipo de interés medio|interés"}}
+{"id": "B11", "parte": "prueba", "frase": "Se están vendiendo más pisos que antes de la crisis", "tablas": {"ETDP": "vivienda"}}
+{"id": "B12", "parte": "prueba", "frase": "Siguen echando a familias de su casa por no pagar al banco", "tablas": {"EH": "vivienda"}}
+{"id": "B13", "parte": "prueba", "frase": "Los pisos turísticos se han comido el centro de las ciudades", "tablas": {"VTE": "viviendas turísticas"}}
+{"id": "B14", "parte": "ajuste", "frase": "Uno de cada cinco españoles es pobre", "tablas": {"ECV": "riesgo de pobreza"}}
+{"id": "B15", "parte": "prueba", "frase": "Los ricos son cada vez más ricos y los pobres más pobres", "tablas": {"ECV": "desigualdad"}}
+{"id": "B16", "parte": "prueba", "frase": "Muchas familias no pueden poner la calefacción en invierno", "tablas": {"ECV": "temperatura|carencia"}}
+{"id": "B17", "parte": "prueba", "frase": "Hay familias que no llegan a fin de mes", "tablas": {"ECV": "llegar a fin de mes|fin de mes"}}
+{"id": "B18", "parte": "ajuste", "frase": "Las parejas se divorcian menos que hace diez años", "tablas": {"ENSD": "divorcios"}}
+{"id": "B19", "parte": "prueba", "frase": "La gente ya no se casa por la iglesia", "tablas": {"MNPM": "forma de celebraci"}}
+{"id": "B20", "parte": "prueba", "frase": "Las españolas tienen poco más de un hijo de media", "tablas": {"IDB": "tasa global de fecundidad|indicador coyuntural de fecundidad|número medio de hijos"}}
+{"id": "B21", "parte": "ajuste", "frase": "Las mujeres son madres cada vez más tarde", "tablas": {"IDB": "edad media a la maternidad"}}
+{"id": "B22", "parte": "prueba", "frase": "Vivimos más de 83 años de media", "tablas": {"IDB": "esperanza de vida al nacimiento", "TM": "tablas de mortalidad"}}
+{"id": "B23", "parte": "prueba", "frase": "Somos un país cada vez más viejo", "tablas": {"IDB": "envejecimiento|edad media de la población|proporción de personas mayores|dependencia", "PROP": "envejecimiento|edad media de la población|proporción"}}
+{"id": "B24", "parte": "ajuste", "frase": "El cáncer mata más que el corazón", "tablas": {"ECM": "causas"}}
+{"id": "B25", "parte": "prueba", "frase": "Se quitan la vida diez personas al día", "tablas": {"ECM": "causas"}}
+{"id": "B26", "parte": "ajuste", "frase": "Este año batimos el récord de turistas extranjeros", "tablas": {"FR": "turistas|visitantes"}}
+{"id": "B27", "parte": "prueba", "frase": "Los turistas se dejan más dinero que nunca en España", "tablas": {"EG": "gasto"}}
+{"id": "B28", "parte": "prueba", "frase": "Los hoteles están llenos en verano", "tablas": {"EOH": "ocupación|pernoctaciones|viajeros"}}
+{"id": "B29", "parte": "ajuste", "frase": "Se regalan nacionalidades españolas a cientos de miles de personas", "tablas": {"ANES": "adquisiciones"}}
+{"id": "B30", "parte": "ajuste", "frase": "Los marroquíes son la mayor comunidad extranjera", "tablas": {"ECP": "país de nacimiento|por fecha, sexo.*y nacionalidad$", "CENSOP": "país de nacimiento|nacionalidad.*país|principales"}}
+{"id": "B31", "parte": "ajuste", "frase": "Los españoles se marchan fuera a buscarse la vida", "tablas": {"EMCR": "emigraciones con destino al extranjero", "ECP": "emigración", "PERE": "."}}
+{"id": "B32", "parte": "prueba", "frase": "Los extranjeros cometen más delitos que los españoles", "tablas": {"CONA": "nacionalidad"}}
+{"id": "B33", "parte": "ajuste", "frase": "Cada vez hay más condenados por agresiones sexuales", "tablas": {"CONA": "delitos sexuales|tipo de delito"}}
+{"id": "B34", "parte": "ajuste", "frase": "Las denuncias por violencia machista terminan en condena la mayoría de las veces", "tablas": {"VGD": "sentencia|condenad"}}
+{"id": "B35", "parte": "ajuste", "frase": "Las empresas huyen de Cataluña a otras comunidades", "tablas": {"SM": "comunidades", "DIR": "comunidad", "EPC": "."}}
+{"id": "B36", "parte": "prueba", "frase": "Cierran más empresas de las que abren", "tablas": {"SM": "disueltas|resumen|constituidas", "CODEM": ".", "DAE": "."}}
+{"id": "B37", "parte": "prueba", "frase": "La cesta de la compra ha subido una barbaridad", "tablas": {"IPC": "grupos|subgrupos|clases|rúbricas", "IPCA": "grupos|subgrupos|clases"}}
+{"id": "B38", "parte": "prueba", "frase": "La luz y el gas cuestan el doble", "tablas": {"IPC": "grupos|subgrupos|clases|rúbricas|especiales", "IPCA": "grupos|subgrupos|clases|especiales"}}
+{"id": "B39", "parte": "ajuste", "frase": "Las familias gastan más en vivienda que en comida", "tablas": {"EPF": "gasto"}}
+{"id": "B40", "parte": "prueba", "frase": "Casi todos los mayores usan ya internet", "tablas": {"TICH": "internet", "ICV": "internet"}}
+{"id": "B41", "parte": "ajuste", "frase": "Cada vez más gente vive sola", "tablas": {"ECP": "tamaño (medio )?del?( los)? hogar", "CENSOP": "hogares.*tamaño|tamaño.*hogar", "PROH": "tamaño"}}
+{"id": "B42", "parte": "ajuste", "frase": "Dentro de cincuenta años seremos menos habitantes", "tablas": {"PROP": "población residente"}}
+{"id": "B43", "parte": "prueba", "frase": "Nuestra industria produce menos que el año pasado", "tablas": {"IPI": "."}}
+{"id": "B44", "parte": "prueba", "frase": "Las tiendas venden menos que hace un año", "tablas": {"ICM": "."}}
+{"id": "B45", "parte": "prueba", "frase": "Hay miles de puestos de trabajo sin cubrir", "tablas": {"ETCL": "vacantes"}}

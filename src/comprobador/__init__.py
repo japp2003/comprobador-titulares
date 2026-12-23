@@ -1,0 +1,1 @@
+"""Comprobador de titulares económicos."""

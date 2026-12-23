@@ -1,0 +1,172 @@
+{"id": "S01", "parte": "prueba", "frase": "En 2025 había 22,2 millones de personas trabajando", "veredicto": "correcto", "serie": "EPA", "real": 22221100}
+{"id": "S02", "parte": "prueba", "frase": "En 2025 había 27 millones de personas trabajando", "veredicto": "falso", "serie": "EPA", "real": 22221100}
+{"id": "S03", "parte": "prueba", "frase": "En España hay 2,6 millones de parados", "veredicto": "correcto", "serie": "EPA", "real": 2591200}
+{"id": "S04", "parte": "prueba", "frase": "En España hay 4 millones de parados", "veredicto": "falso", "serie": "EPA", "real": 2591200}
+{"id": "S05", "parte": "prueba", "frase": "El paro de los menores de 25 años está en el 23,3 %", "veredicto": "correcto", "serie": "EPA", "real": 23.33}
+{"id": "S06", "parte": "prueba", "frase": "El paro de los menores de 25 años está en el 35 %", "veredicto": "falso", "serie": "EPA", "real": 23.33}
+{"id": "S07", "parte": "prueba", "frase": "En 2025 el 19,5 % de la población estaba en riesgo de pobreza", "veredicto": "correcto", "serie": "ECV", "real": 19.5}
+{"id": "S08", "parte": "prueba", "frase": "En 2025 el 30 % de la población estaba en riesgo de pobreza", "veredicto": "falso", "serie": "ECV", "real": 19.5}
+{"id": "S09", "parte": "prueba", "frase": "El 8,5 % de la gente llegó a fin de mes con mucha dificultad en 2025", "veredicto": "correcto", "serie": "ECV", "real": 8.5}
+{"id": "S10", "parte": "prueba", "frase": "El 20 % de la gente llegó a fin de mes con mucha dificultad en 2025", "veredicto": "falso", "serie": "ECV", "real": 8.5}
+{"id": "S11", "parte": "ajuste", "frase": "En 2025 vinieron 96,8 millones de turistas extranjeros", "veredicto": "correcto", "serie": "FREG337", "real": 96803893}
+{"id": "S12", "parte": "ajuste", "frase": "En 2025 vinieron 70 millones de turistas extranjeros", "veredicto": "falso", "serie": "FREG337", "real": 96803893}
+{"id": "S13", "parte": "ajuste", "frase": "Los turistas extranjeros gastaron 134.743 millones de euros en 2025", "veredicto": "correcto", "serie": "FREG647", "real": 134743320000}
+{"id": "S14", "parte": "ajuste", "frase": "Los turistas extranjeros gastaron 90.000 millones de euros en 2025", "veredicto": "falso", "serie": "FREG647", "real": 134743320000}
+{"id": "S15", "parte": "prueba", "frase": "En 2025 hubo 80.785 divorcios", "veredicto": "correcto", "serie": "ENSD7", "real": 80785}
+{"id": "S16", "parte": "prueba", "frase": "En 2025 hubo 130.000 divorcios", "veredicto": "falso", "serie": "ENSD7", "real": 80785}
+{"id": "S17", "parte": "prueba", "frase": "La esperanza de vida en España es de 84 años", "veredicto": "correcto", "serie": "IDB53772", "real": 84.05}
+{"id": "S18", "parte": "prueba", "frase": "La esperanza de vida en España es de 78 años", "veredicto": "falso", "serie": "IDB53772", "real": 84.05}
+{"id": "S19", "parte": "ajuste", "frase": "Las mujeres tienen 1,11 hijos de media en España", "veredicto": "correcto", "serie": "IDB72160", "real": 1.11}
+{"id": "S20", "parte": "ajuste", "frase": "Las mujeres tienen 1,8 hijos de media en España", "veredicto": "falso", "serie": "IDB72160", "real": 1.11}
+{"id": "S21", "parte": "ajuste", "frase": "En 2025 se vendieron 711.000 viviendas", "veredicto": "correcto", "serie": "ETDP3653", "real": 711543}
+{"id": "S22", "parte": "ajuste", "frase": "En 2025 se vendieron 450.000 viviendas", "veredicto": "falso", "serie": "ETDP3653", "real": 711543}
+{"id": "S23", "parte": "prueba", "frase": "En 2025 se firmaron 498.000 hipotecas sobre viviendas", "veredicto": "correcto", "serie": "HPT39773", "real": 498429}
+{"id": "S24", "parte": "prueba", "frase": "En 2025 se firmaron 300.000 hipotecas sobre viviendas", "veredicto": "falso", "serie": "HPT39773", "real": 498429}
+{"id": "S25", "parte": "ajuste", "frase": "El tipo de interés medio de las hipotecas nuevas está en el 3,2 %", "veredicto": "correcto", "serie": "HPT64411", "real": 3.23}
+{"id": "S26", "parte": "ajuste", "frase": "El tipo de interés medio de las hipotecas nuevas está en el 5 %", "veredicto": "falso", "serie": "HPT64411", "real": 3.23}
+{"id": "S27", "parte": "prueba", "frase": "El cáncer mató a 116.800 personas en 2025", "veredicto": "correcto", "serie": "ECM452966", "real": 116785}
+{"id": "S28", "parte": "prueba", "frase": "El cáncer mató a 200.000 personas en 2025", "veredicto": "falso", "serie": "ECM452966", "real": 116785}
+{"id": "S29", "parte": "ajuste", "frase": "Hay 341.000 viviendas turísticas en España", "veredicto": "correcto", "serie": "VTE71", "real": 341001}
+{"id": "S30", "parte": "ajuste", "frase": "Hay 600.000 viviendas turísticas en España", "veredicto": "falso", "serie": "VTE71", "real": 341001}
+{"id": "S31", "parte": "ajuste", "frase": "En España hay 154.000 puestos de trabajo vacantes", "veredicto": "correcto", "serie": "ETCL2925", "real": 154420}
+{"id": "S32", "parte": "ajuste", "frase": "En España hay 400.000 puestos de trabajo vacantes", "veredicto": "falso", "serie": "ETCL2925", "real": 154420}
+{"id": "S33", "parte": "ajuste", "frase": "En 2025 hubo 10.877 ejecuciones hipotecarias sobre viviendas habituales", "veredicto": "correcto", "serie": "EH1296", "real": 10877}
+{"id": "S34", "parte": "ajuste", "frase": "En 2025 hubo 40.000 ejecuciones hipotecarias sobre viviendas habituales", "veredicto": "falso", "serie": "EH1296", "real": 10877}
+{"id": "S35", "parte": "ajuste", "frase": "En 2025 se crearon 127.560 sociedades mercantiles", "veredicto": "correcto", "serie": "SM21483", "real": 127560}
+{"id": "S36", "parte": "ajuste", "frase": "En 2025 se crearon 60.000 sociedades mercantiles", "veredicto": "falso", "serie": "SM21483", "real": 127560}
+{"id": "S37", "parte": "ajuste", "frase": "En 2025 fueron condenadas 306.000 personas adultas", "veredicto": "correcto", "serie": "CON8113", "real": 306237}
+{"id": "S38", "parte": "ajuste", "frase": "En 2025 fueron condenadas 500.000 personas adultas", "veredicto": "falso", "serie": "CON8113", "real": 306237}
+{"id": "S39", "parte": "prueba", "frase": "Ya viven 3,2 millones de españoles en el extranjero", "veredicto": "correcto", "serie": "PERE11798", "real": 3202002}
+{"id": "S40", "parte": "prueba", "frase": "Ya viven 5 millones de españoles en el extranjero", "veredicto": "falso", "serie": "PERE11798", "real": 3202002}
+{"id": "S41", "parte": "prueba", "frase": "Los alquileres subieron un 3,5 % en 2024", "veredicto": "correcto", "serie": "IPVA5016", "real": 3.5}
+{"id": "S42", "parte": "prueba", "frase": "Los alquileres subieron un 9 % en 2024", "veredicto": "falso", "serie": "IPVA5016", "real": 3.5}
+{"id": "S43", "parte": "ajuste", "frase": "En cada hogar viven de media 2,5 personas", "veredicto": "correcto", "serie": "ECP355534", "real": 2.48}
+{"id": "S44", "parte": "ajuste", "frase": "En cada hogar viven de media 3,4 personas", "veredicto": "falso", "serie": "ECP355534", "real": 2.48}
+{"id": "S45", "parte": "prueba", "frase": "Los hoteles registraron 366 millones de pernoctaciones en 2025", "veredicto": "correcto", "serie": "EOT25", "real": 366146835}
+{"id": "S46", "parte": "prueba", "frase": "Los hoteles registraron 200 millones de pernoctaciones en 2025", "veredicto": "falso", "serie": "EOT25", "real": 366146835}
+{"id": "S47", "parte": "ajuste", "frase": "En 2025 hubo 91.000 extranjeros condenados", "veredicto": "correcto", "serie": "CON8111", "real": 91362}
+{"id": "S48", "parte": "ajuste", "frase": "En 2025 hubo 180.000 extranjeros condenados", "veredicto": "falso", "serie": "CON8111", "real": 91362}
+{"id": "S49", "parte": "ajuste", "frase": "La deuda pública supera el 100 % del PIB", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S50", "parte": "prueba", "frase": "En España hay 3 millones de funcionarios", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S51", "parte": "prueba", "frase": "El 70 % de los españoles está en contra de la amnistía", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S52", "parte": "prueba", "frase": "La pensión media es de 1.300 euros al mes", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S53", "parte": "ajuste", "frase": "Hay 850.000 pacientes en lista de espera para operarse", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S54", "parte": "prueba", "frase": "El Gobierno ha entregado 100.000 viviendas públicas", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S55", "parte": "ajuste", "frase": "Las entradas irregulares han bajado un 30 % este año", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S56", "parte": "ajuste", "frase": "España gasta en defensa el 2 % del PIB", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S57", "parte": "agente", "frase": "En 2025 se casaron 180.000 parejas", "veredicto": "correcto", "serie": "MNP17543", "real": 179823}
+{"id": "S58", "parte": "agente", "frase": "En 2025 se casaron 120.000 parejas", "veredicto": "falso", "serie": "MNP17543", "real": 179823}
+{"id": "S59", "parte": "agente", "frase": "En 2025 España concedió 300.000 nacionalidades", "veredicto": "correcto", "serie": "ANES3016", "real": 299732}
+{"id": "S60", "parte": "agente", "frase": "En 2025 España concedió 500.000 nacionalidades", "veredicto": "falso", "serie": "ANES3016", "real": 299732}
+{"id": "S61", "parte": "agente", "frase": "Las mujeres tienen hijos de media a los 32,7 años", "veredicto": "correcto", "serie": "IDB38611", "real": 32.72}
+{"id": "S62", "parte": "agente", "frase": "Las mujeres tienen hijos de media a los 29,5 años", "veredicto": "falso", "serie": "IDB38611", "real": 32.72}
+{"id": "S63", "parte": "agente", "frase": "En 2025 había 2,9 millones de trabajadores temporales", "veredicto": "correcto", "serie": "EPA641674", "real": 2898100}
+{"id": "S64", "parte": "agente", "frase": "En 2025 había 5 millones de trabajadores temporales", "veredicto": "falso", "serie": "EPA641674", "real": 2898100}
+{"id": "S65", "parte": "agente", "frase": "En 2025 había 3,3 millones de autónomos", "veredicto": "correcto", "serie": "EPA638996", "real": 3277500}
+{"id": "S66", "parte": "agente", "frase": "En 2025 había 2 millones de autónomos", "veredicto": "falso", "serie": "EPA638996", "real": 3277500}
+{"id": "S67", "parte": "agente", "frase": "Hay 20 millones de hogares en España", "veredicto": "correcto", "serie": "ECP355533", "real": 19953529}
+{"id": "S68", "parte": "agente", "frase": "Hay 15 millones de hogares en España", "veredicto": "falso", "serie": "ECP355533", "real": 19953529}
+{"id": "S69", "parte": "agente", "frase": "El salario medio fue de 29.540 euros en 2024", "veredicto": "correcto", "serie": "EAES741", "real": 29540.26}
+{"id": "S70", "parte": "agente", "frase": "El salario medio fue de 22.000 euros en 2024", "veredicto": "falso", "serie": "EAES741", "real": 29540.26}
+{"id": "S71", "parte": "agente", "frase": "En 2023 cada hogar gastó de media 32.600 euros", "veredicto": "correcto", "serie": "EPF393832", "real": 32616.66}
+{"id": "S72", "parte": "agente", "frase": "En 2023 cada hogar gastó de media 45.000 euros", "veredicto": "falso", "serie": "EPF393832", "real": 32616.66}
+{"id": "S73", "parte": "agente", "frase": "En 2025 hubo 33.373 víctimas de violencia de género", "veredicto": "correcto", "serie": "VGD234", "real": 33373}
+{"id": "S74", "parte": "agente", "frase": "En 2025 hubo 60.000 víctimas de violencia de género", "veredicto": "falso", "serie": "VGD234", "real": 33373}
+{"id": "S75", "parte": "agente", "frase": "Hay 3,36 millones de empresas en España", "veredicto": "correcto", "serie": "DIR1", "real": 3356719}
+{"id": "S76", "parte": "agente", "frase": "Hay 2 millones de empresas en España", "veredicto": "falso", "serie": "DIR1", "real": 3356719}
+{"id": "S77", "parte": "agente", "frase": "En 2025 el 25,5 % estaba en riesgo de pobreza o exclusión social", "veredicto": "correcto", "serie": "ECV5309", "real": 25.5}
+{"id": "S78", "parte": "agente", "frase": "En 2025 el 35 % estaba en riesgo de pobreza o exclusión social", "veredicto": "falso", "serie": "ECV5309", "real": 25.5}
+{"id": "S79", "parte": "agente", "frase": "En 2025 se suicidaron 3.955 personas", "veredicto": "correcto", "serie": "ECM452983", "real": 3955.0}
+{"id": "S80", "parte": "agente", "frase": "En 2025 se suicidaron 9.000 personas", "veredicto": "falso", "serie": "ECM452983", "real": 3955.0}
+{"id": "S81", "parte": "agente", "frase": "En 2025 el 13,7 % de los ocupados trabajaba a tiempo parcial", "veredicto": "correcto", "serie": "EPA640433", "real": 13.7}
+{"id": "S82", "parte": "agente", "frase": "En 2025 el 25 % de los ocupados trabajaba a tiempo parcial", "veredicto": "falso", "serie": "EPA640433", "real": 13.7}
+{"id": "S83", "parte": "agente", "frase": "En 2025 fueron condenados 13.245 menores", "veredicto": "correcto", "serie": "CON24797", "real": 13245}
+{"id": "S84", "parte": "agente", "frase": "En 2025 fueron condenados 25.000 menores", "veredicto": "falso", "serie": "CON24797", "real": 13245}
+{"id": "S85", "parte": "agente", "frase": "En 2025 había 590.000 parados que buscaban empleo desde hacía dos años o más", "veredicto": "correcto", "serie": "EPA649551", "real": 590800}
+{"id": "S86", "parte": "agente", "frase": "En 2025 había 1,2 millones de parados que buscaban empleo desde hacía dos años o más", "veredicto": "falso", "serie": "EPA649551", "real": 590800}
+{"id": "S87", "parte": "agente", "frase": "Hay 40.000 presos en las cárceles españolas", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S88", "parte": "agente", "frase": "La luz cuesta 120 euros el megavatio hora", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S89", "parte": "agente", "frase": "Hay 21,5 millones de afiliados a la Seguridad Social", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S90", "parte": "agente", "frase": "España tiene 120.000 militares", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S91", "parte": "agente", "frase": "El 60 % de los jóvenes no confía en los partidos políticos", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S92", "parte": "agente", "frase": "El Gobierno ha subido 90 impuestos", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S93", "parte": "agente", "frase": "La presión fiscal es del 38 %", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S94", "parte": "agente", "frase": "Hay 80.000 viviendas okupadas en España", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S95", "parte": "conceptos", "frase": "En 2025 la población activa era de 24,8 millones de personas", "veredicto": "correcto", "serie": "EPA634675", "real": 24829300}
+{"id": "S96", "parte": "conceptos", "frase": "En 2025 la población activa era de 20 millones de personas", "veredicto": "falso", "serie": "EPA634675", "real": 24829300}
+{"id": "S97", "parte": "conceptos", "frase": "En 2025 murieron 1.815 personas en accidentes de tráfico", "veredicto": "correcto", "serie": "ECM453007", "real": 1815.0}
+{"id": "S98", "parte": "conceptos", "frase": "En 2025 murieron 3.600 personas en accidentes de tráfico", "veredicto": "falso", "serie": "ECM453007", "real": 1815.0}
+{"id": "S99", "parte": "conceptos", "frase": "Las enfermedades del corazón y la circulación mataron a 114.500 personas en 2025", "veredicto": "correcto", "serie": "ECM452961", "real": 114505.0}
+{"id": "S100", "parte": "conceptos", "frase": "Las enfermedades del corazón y la circulación mataron a 69.000 personas en 2025", "veredicto": "falso", "serie": "ECM452961", "real": 114505.0}
+{"id": "S101", "parte": "conceptos", "frase": "En 2025 nacieron 83.800 niños de madre extranjera", "veredicto": "correcto", "serie": "MNP80475151", "real": 83800}
+{"id": "S102", "parte": "conceptos", "frase": "En 2025 nacieron 150.000 niños de madre extranjera", "veredicto": "falso", "serie": "MNP80475151", "real": 83800}
+{"id": "S103", "parte": "conceptos", "frase": "Cada turista gastó de media 1.392 euros en 2025", "veredicto": "correcto", "serie": "FREG4583834", "real": 1392}
+{"id": "S104", "parte": "conceptos", "frase": "Cada turista gastó de media 900 euros en 2025", "veredicto": "falso", "serie": "FREG4583834", "real": 1392}
+{"id": "S105", "parte": "conceptos", "frase": "En 2025 se vendieron 154.000 viviendas nuevas", "veredicto": "correcto", "serie": "ETDP3652", "real": 154332}
+{"id": "S106", "parte": "conceptos", "frase": "En 2025 se vendieron 90.000 viviendas nuevas", "veredicto": "falso", "serie": "ETDP3652", "real": 154332}
+{"id": "S107", "parte": "conceptos", "frase": "La mitad de los trabajadores ganaba menos de 24.497 euros al año en 2024", "veredicto": "correcto", "serie": "EAES738", "real": 24497.17}
+{"id": "S108", "parte": "conceptos", "frase": "La mitad de los trabajadores ganaba menos de 18.000 euros al año en 2024", "veredicto": "falso", "serie": "EAES738", "real": 24497.17}
+{"id": "S109", "parte": "conceptos", "frase": "En 2025 el 8,1 % sufría carencia material y social severa", "veredicto": "correcto", "serie": "ECV6189", "real": 8.1}
+{"id": "S110", "parte": "conceptos", "frase": "En 2025 el 15 % sufría carencia material y social severa", "veredicto": "falso", "serie": "ECV6189", "real": 8.1}
+{"id": "S111", "parte": "conceptos", "frase": "La edad media de los españoles es de 44,7 años", "veredicto": "correcto", "serie": "IDB85660", "real": 44.74}
+{"id": "S112", "parte": "conceptos", "frase": "La edad media de los españoles es de 39 años", "veredicto": "falso", "serie": "IDB85660", "real": 44.74}
+{"id": "S113", "parte": "conceptos", "frase": "En 2025 hubo 19.856 divorcios con custodia compartida", "veredicto": "correcto", "serie": "ENSD12204", "real": 19856}
+{"id": "S114", "parte": "conceptos", "frase": "En 2025 hubo 35.000 divorcios con custodia compartida", "veredicto": "falso", "serie": "ENSD12204", "real": 19856}
+{"id": "S115", "parte": "conceptos", "frase": "El metro movió a 1.457 millones de viajeros en 2025", "veredicto": "correcto", "serie": "TV1014", "real": 1457067000.0}
+{"id": "S116", "parte": "conceptos", "frase": "El metro movió a 870 millones de viajeros en 2025", "veredicto": "falso", "serie": "TV1014", "real": 1457067000.0}
+{"id": "S117", "parte": "conceptos", "frase": "Los campings registraron 49,8 millones de pernoctaciones en 2025", "veredicto": "correcto", "serie": "EOT717", "real": 49767403.0}
+{"id": "S118", "parte": "conceptos", "frase": "Los campings registraron 25 millones de pernoctaciones en 2025", "veredicto": "falso", "serie": "EOT717", "real": 49767403.0}
+{"id": "S119", "parte": "conceptos", "frase": "En 2025 trabajaban 10,4 millones de mujeres", "veredicto": "correcto", "serie": "EPA639034", "real": 10350600.0}
+{"id": "S120", "parte": "conceptos", "frase": "En 2025 trabajaban 8 millones de mujeres", "veredicto": "falso", "serie": "EPA639034", "real": 10350600.0}
+{"id": "S121", "parte": "conceptos", "frase": "Hay 9 millones de pensionistas en España", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S122", "parte": "conceptos", "frase": "El recibo del gas ha subido un 20 % este año", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S123", "parte": "conceptos", "frase": "España recibió 150.000 solicitudes de asilo en 2025", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S124", "parte": "conceptos", "frase": "El 45 % de los españoles votaría hoy al mismo partido", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S125", "parte": "conceptos", "frase": "Hay 160.000 médicos en la sanidad pública", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S126", "parte": "conceptos", "frase": "El Estado debe 1,6 billones de euros", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S127", "parte": "conceptos", "frase": "El Gobierno ha gastado 500 millones en publicidad", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S128", "parte": "conceptos", "frase": "En 2025 se construyeron 14.000 viviendas protegidas", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S129", "parte": "final", "frase": "Hay 1 millón de marroquíes en España", "veredicto": "correcto", "serie": "ECP2861", "real": 1003312}
+{"id": "S130", "parte": "final", "frase": "El covid mató a 2.364 personas en 2025", "veredicto": "correcto", "serie": "ECM464518", "real": 2364}
+{"id": "S131", "parte": "final", "frase": "En 2025 hubo 150.800 bodas civiles", "veredicto": "correcto", "serie": "MNP80477523", "real": 150800}
+{"id": "S132", "parte": "final", "frase": "En 2025 se hicieron 40.000 cesáreas", "veredicto": "falso", "serie": "MNP79966828", "real": 82305}
+{"id": "S133", "parte": "final", "frase": "El paro de las mujeres fue del 11,9 % en 2025", "veredicto": "correcto", "serie": "EPA648953", "real": 11.89}
+{"id": "S134", "parte": "final", "frase": "El paro de los extranjeros fue del 25 % en 2025", "veredicto": "falso", "serie": "EPA668193", "real": 15.42}
+{"id": "S135", "parte": "final", "frase": "4,8 millones de viajeros se alojaron en casas rurales en 2025", "veredicto": "correcto", "serie": "EOT1142", "real": 4799156}
+{"id": "S136", "parte": "final", "frase": "Los apartamentos turísticos sumaron 120 millones de pernoctaciones en 2025", "veredicto": "falso", "serie": "EOT1036", "real": 76688850}
+{"id": "S137", "parte": "final", "frase": "En 2025 se disolvieron 26.085 empresas", "veredicto": "correcto", "serie": "SM14153", "real": 26085}
+{"id": "S138", "parte": "final", "frase": "El tren movió a 694 millones de viajeros en 2025", "veredicto": "correcto", "serie": "TF569", "real": 694113487}
+{"id": "S139", "parte": "final", "frase": "Los alimentos han subido un 8 % en el último año", "veredicto": "falso", "serie": "IPC290754", "real": 2.1}
+{"id": "S140", "parte": "final", "frase": "En 2025 obtuvieron la nacionalidad española 42.000 marroquíes", "veredicto": "correcto", "serie": "ANES3413", "real": 42114}
+{"id": "S141", "parte": "final", "frase": "En 2025 se vendieron 300.000 viviendas de segunda mano", "veredicto": "falso", "serie": "ETDP3653", "real": 557211}
+{"id": "S142", "parte": "final", "frase": "Hay 700.000 autónomos en la hostelería madrileña que no llegan a fin de mes", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S143", "parte": "final", "frase": "El 30 % de los votantes ha cambiado de partido", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S144", "parte": "final", "frase": "Se han talado 200.000 árboles en Madrid", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S145", "parte": "final", "frase": "La sanidad privada tiene 12 millones de asegurados", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S146", "parte": "final", "frase": "El AVE llega tarde el 25 % de las veces", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S147", "parte": "huecos", "frase": "118 millones de viajeros se alojaron en hoteles en 2025", "veredicto": "correcto", "serie": "EOT1", "real": 118327077}
+{"id": "S148", "parte": "huecos", "frase": "El 14,7 % de los adultos tenía obesidad en 2025", "veredicto": "correcto", "serie": "ECV11231", "real": 14.7}
+{"id": "S149", "parte": "huecos", "frase": "En 2025 hubo 103.000 condenas por delitos contra la seguridad vial", "veredicto": "correcto", "serie": "CON4856", "real": 103127}
+{"id": "S150", "parte": "huecos", "frase": "En 2025 hubo 250.000 partos", "veredicto": "falso", "serie": "MNP79952067", "real": 317838}
+{"id": "S151", "parte": "huecos", "frase": "La esperanza de vida de las mujeres era de 80 años en 2025", "veredicto": "falso", "serie": "IDB53774", "real": 86.53}
+{"id": "S152", "parte": "huecos", "frase": "El 25 % de los asalariados tenía contrato temporal en 2025", "veredicto": "falso", "serie": "EPA641595", "real": 15.3}
+{"id": "S153", "parte": "huecos", "frase": "Cada trabajador costó a su empresa 3.219 euros al mes en 2025", "veredicto": "correcto", "serie": "ETCL4155", "real": 3218.88}
+{"id": "S154", "parte": "huecos", "frase": "En 2025 se iniciaron 22.770 ejecuciones hipotecarias", "veredicto": "correcto", "serie": "EH379", "real": 22770}
+{"id": "S155", "parte": "huecos", "frase": "En 2025 hubo 751 muertes fetales tardías", "veredicto": "correcto", "serie": "MNP79460582", "real": 751}
+{"id": "S156", "parte": "huecos", "frase": "En 2025 obtuvieron la nacionalidad española 60.000 colombianos", "veredicto": "falso", "serie": "ANES3394", "real": 37712}
+{"id": "S157", "parte": "huecos", "frase": "En la agricultura trabajan 1,5 millones de personas", "veredicto": "falso", "serie": "EPA715970", "real": 728800}
+{"id": "S158", "parte": "huecos", "frase": "54,6 millones de viajeros residentes en España se alojaron en hoteles en 2025", "veredicto": "correcto", "serie": "EOT9", "real": 54638035}
+{"id": "S159", "parte": "huecos", "frase": "Hay 8 millones de perros registrados en España", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S160", "parte": "huecos", "frase": "El presidente del Gobierno cobra 93.000 euros al año", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S161", "parte": "huecos", "frase": "En 2025 se denunciaron 2,4 millones de delitos", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S162", "parte": "huecos", "frase": "Hacienda recaudó 130.000 millones con el IRPF en 2025", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S163", "parte": "huecos", "frase": "La gasolina cuesta 1,50 euros el litro", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S164", "parte": "huecos", "frase": "Hay 800.000 hogares que cobran el ingreso mínimo vital", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S165", "parte": "huecos", "frase": "España ha recibido 80.000 millones de fondos europeos", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S166", "parte": "huecos", "frase": "La Sareb tiene 25.000 pisos vacíos", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S167", "parte": "huecos", "frase": "El salario mínimo es de 1.221 euros al mes", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S168", "parte": "huecos", "frase": "En 2025 se hicieron 6.000 trasplantes de órganos", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S169", "parte": "huecos", "frase": "La policía detuvo a 300.000 personas en 2025", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S170", "parte": "huecos", "frase": "Circulan 600.000 coches eléctricos por España", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S171", "parte": "huecos", "frase": "El 40 % de los jueces pertenece a una asociación", "veredicto": "no_comprobable", "serie": null, "real": null}
+{"id": "S172", "parte": "huecos", "frase": "El médico de cabecera tarda 9 días en dar cita", "veredicto": "no_comprobable", "serie": null, "real": null}

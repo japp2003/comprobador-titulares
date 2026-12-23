@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "chat",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["-m", "comprobador.web"],
+      "port": 8000
+    }
+  ]
+}

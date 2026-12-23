@@ -1,0 +1,31 @@
+﻿id;titular;veredicto
+T01;El paro en España fue del 10,5 % en 2025;correcto
+T02;La economía española creció un 2,6 % en 2025;correcto
+T03;El paro en España triplicó la media europea en 2025;falso
+T04;La economía alemana creció más que la española en 2024;falso
+T05;El paro bajará del 9 % en España en 2027;no_comprobable
+T06;España creció menos que la media de la UE en 2025;falso
+T07;La inflación media en España se disparó al 5 % en 2025;falso
+T08;España vive su mejor momento económico;no_comprobable
+T09;Los precios dan tregua: la inflación española de 2025 es un tercio de la de 2022;engañoso
+T10;Los precios subieron más en la UE que en España en 2023;correcto
+T11;La vivienda sube por culpa de los pisos turísticos;no_comprobable
+T12;El PIB alemán cayó un 1 % en 2023;correcto
+T13;El paro baja con fuerza;no_comprobable
+T14;El paro alemán se dispara: sube más de un 30 % desde 2019;engañoso
+T15;Alemania tuvo más paro que Francia en 2025;falso
+T16;España tuvo de media más paro que Francia en 2025;correcto
+T17;Los españoles creen que la economía va peor que nunca;no_comprobable
+T18;España, locomotora de Europa: creció más que Alemania en 2023;engañoso
+T19;La vivienda en Sevilla subió un 10 % en 2025;no_comprobable
+T20;El paro en España superó el 12 % en 2025;falso
+T21;Alivio en los precios: la inflación española bajó en 2025;engañoso
+T22;Éxito histórico: España tiene menos paro en 2025 que en 2020;engañoso
+T23;La vivienda subió en España más del doble que en la UE en 2025;correcto
+T24;España salió de la pandemia con más fuerza que la UE: creció más en 2021;engañoso
+T25;La vivienda se encareció un 12,7 % en España en 2025;correcto
+T26;La vivienda subió más en la UE que en España en 2025;falso
+T27;El paro español casi duplicó la media europea en 2024;correcto
+T28;La vivienda se abarató en España en 2024;falso
+T29;La inflación media en España fue menor en 2025 que en 2024;correcto
+T30;Los precios bajaron en España en 2023;falso
