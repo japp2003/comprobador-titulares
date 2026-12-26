@@ -162,6 +162,35 @@ Los nombres del INE ("Urbano por metro. Viajeros transportados") se aclaran con 
   denunciados, los delitos con condena. Ahí hay que pulsar "Ninguna".
 - Las frases las escribió un LLM (Claude) y son pocas.
 
+### Sexta medida: frases de políticos
+
+La que más importa, porque es para lo que está pensado. 35 frases nuevas (`datos/frases_reales_6.jsonl`): 13 del PSOE, 12 del
+PP, 6 de Vox, 3 de Sumar y 1 de Frente Amplio. 21 se pueden mirar con un dato del INE; las otras 14 son de otro organismo o comparan
+países o series. Una sola pasada, con el código y las referencias fijados antes. Las eligió y revisó Claude; 18 son citas
+literales y el resto, lo que cuenta el periodista o el verificador.
+
+| Resultado | Con dato del INE (21) | Las demás (14) |
+|---|---|---|
+| Bien | 3 | — |
+| A medias: una parte bien y otra no | 2 | — |
+| Se calla o pide algo que no lleva a la respuesta | 10 | 13 |
+| Serie, cuenta o veredicto equivocado | 6 | 1 |
+
+- **Resuelve del todo 3 de 21** (IC 95 %: 5 % a 35 %). Con titulares de prensa fueron 6 de 19: los políticos no dicen la fecha,
+  juntan cifras y hablan de grupos («jóvenes», «inmigrantes legales»).
+- Ningún «falso» sin preguntar antes.
+- **Fallos:** el filtro del modelo quitaba «Electricidad» en una frase sobre la electricidad; «11 puntos» de paro juvenil se leía
+  como 11 personas; y un cambio sin fecha se comparaba con el total.
+
+Corregido **después de medir**, sin medir con frases nuevas. Al repetir esas mismas
+frases, los empleos «en los últimos 12 meses» y los activos salen bien; el paro juvenil y los empleos «desde la reforma laboral»
+avisan de que depende del trimestre que se tome; y la electricidad y el paro de inmigrantes ofrecen ya su serie. Siguen sin
+resolverse las frases con tres cifras y «del 26 % al 20 %» sin años.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_6
+```
+
 ### Quinta medida: más titulares con meses y trimestres
 
 23 titulares nuevos de 2026 (`datos/frases_reales_5.jsonl`): 19 con datos del INE y 4 de otros organismos. Una sola pasada,

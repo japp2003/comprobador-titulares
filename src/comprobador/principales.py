@@ -11,6 +11,8 @@ from .buscar import Tabla
 from .series import Dicho, Serie
 
 IPC = ("IPC", "Índice de Precios de Consumo (IPC)")
+_EPA_EDAD = "Tasas de paro por distintos grupos de edad, sexo y comunidad autónoma"
+_ACTIVOS = r"(?:personas|población) activas?\b"
 EPA = ("EPA", "Encuesta de Población Activa (EPA)")
 # Patrón, código, nombre, operación, tabla, su número y unidad.
 _EJECUCIONES = ("EH", "Estadística sobre Ejecuciones Hipotecarias")
@@ -142,7 +144,8 @@ CONCRETAS = [
         "Euros",
     ),
     (
-        r"ocupad[oa]s|\bempleos?\b|trabajadores|puestos de trabajo|gente trabajando",
+        r"ocupad[oa]s|\bempleos?\b|trabajadores|puestos de trabajo"
+        r"|(?:gente|personas)(?: más)? trabajando",
         "EPA395871",
         "Ocupados. Total Nacional. Ambos sexos. Total. Valor absoluto.",
         EPA,
@@ -263,12 +266,40 @@ CONCRETAS = [
         "Personas",
     ),
     (
-        r"parad[oa]s\b|desemplead|\bparo\b|desempleo",
+        r"^(?!.*(?:juvenil|jóvenes)).*(?:parad[oa]s\b|desemplead|\bparo\b|desempleo)",
         "EPA425308",
         "Parados. Total Nacional. Ambos sexos. Total. Valor absoluto.",
         EPA,
         "Parados por tiempo de búsqueda de empleo, sexo y según hayan o no trabajado antes",
         65235,
+        "Personas",
+    ),
+    (
+        r"^(?!.*(?:juvenil|jóvenes|mujer|hombre|extranjer|inmigr|migrant|españoles)).*"
+        r"(?:\bparo\b|desempleo)",
+        "EPA452434",
+        "Tasa de paro de la población. Ambos sexos. Total Nacional. Total.",
+        EPA,
+        _EPA_EDAD,
+        75803,
+        "Porcentaje",
+    ),
+    (
+        r"(?:\bparo\b|desempleo).*(?:juvenil|jóvenes)|(?:juvenil|jóvenes).*(?:\bparo\b|desempleo)",
+        "EPA452436",
+        "Tasa de paro de la población. Ambos sexos. Total Nacional. Menores de 25 años.",
+        EPA,
+        _EPA_EDAD,
+        75803,
+        "Porcentaje",
+    ),
+    (
+        _ACTIVOS,
+        "EPA388851",
+        "Activos. Total Nacional. Ambos sexos. Total. Total. Valor absoluto.",
+        EPA,
+        "Activos por nacionalidad, sexo y estado civil",
+        65088,
         "Personas",
     ),
 ]
@@ -332,6 +363,24 @@ SUELTAS = [
         _EPA_ORIGEN,
         65336,
         "Porcentaje",
+    ),
+    (
+        r".*(?:\bparo\b|desempleo).*juvenil",
+        ("EPA452436",),
+        f"{_PARO} Menores de 25 años.",
+        EPA,
+        _EPA_EDAD,
+        75803,
+        "Porcentaje",
+    ),
+    (
+        rf".*{_ACTIVOS}",
+        ("EPA388851",),
+        "Activos. Total Nacional. Ambos sexos. Total. Total. Valor absoluto.",
+        EPA,
+        "Activos por nacionalidad, sexo y estado civil",
+        65088,
+        "Personas",
     ),
     (
         r"\bvacantes\b|(?:puestos|empleos)\b.*(?:sin cubrir|no se cubren|vacíos|por cubrir)",

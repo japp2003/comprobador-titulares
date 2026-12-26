@@ -310,12 +310,22 @@ def _de_cambio(r: Resultado) -> str:
             f"{texto}. La frase {dice.texto}. Con los datos de {mes(r.hace_poco)} sí se cumplía, "
             "así que depende de cuándo se dijo y no la juzgo."
         )
+    if r.dudoso:
+        return f"{texto}. La frase {dice.texto}. {_depende(r)}"
     if r.incompleto:
         return (
             f"{texto}. La frase {dice.texto}. La serie no llega hasta hoy y los precios siguen "
             "cambiando, así que no la juzgo."
         )
     return f"{texto}. {concluir(r.se_cumple, dice)}"
+
+
+def _depende(r: Resultado) -> str:
+    inicio, fin = map(mes, r.dudoso)
+    return (
+        f"Contando desde {inicio} hasta {fin} sí se cumpliría, así que depende de los trimestres "
+        "que se tomen y no la juzgo."
+    )
 
 
 def mes(periodo: str) -> str:
@@ -329,7 +339,8 @@ def _de_cantidad(r: Resultado) -> str:
     inicio, fin = c.inicio[:4], _cuando(c.fin).removeprefix("en ")
     if dicho.tramo:
         inicio = mes(c.inicio)
-    en = lambda n: cifra(n) if dicho.unidad == "recuento" else con_unidad(n, "euros")  # noqa: E731
+    unidad = {"recuento": "", "porcentaje": "puntos"}.get(dicho.unidad, "euros")
+    en = lambda n: con_unidad(n, unidad) if unidad else cifra(n)  # noqa: E731
     if c.cuenta == "suma":
         texto = f"Según el INE, de {inicio} a {fin} el total de {nombre} suma {en(c.alto)}"
         if inicio == fin:
@@ -354,6 +365,8 @@ def _de_cantidad(r: Resultado) -> str:
     antes = {"mas": "más de ", "menos": "menos de ", "igual": ""}[dicho.operador]
     dentro = c.bajo <= dicho.valor <= c.alto or -c.alto <= dicho.valor <= -c.bajo
     dice = Dice(f"habla de {antes}{en(dicho.valor)}", redondeo=not antes and not dentro)
+    if r.dudoso:
+        return f"{texto}. La frase {dice.texto}. {_depende(r)}"
     if r.incompleto:
         return (
             f"{texto}. La frase {dice.texto}. Falta contar lo que va desde entonces, y con eso "

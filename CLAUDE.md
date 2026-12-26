@@ -52,6 +52,7 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `datos/frases_reales_3.jsonl` | 36 frases: 17 titulares, 16 de políticos y 3 virales. Ya usadas (2026-12-23) |
 | `datos/frases_reales_4.jsonl` | 24 titulares con meses o trimestres. Ya usados (2026-12-24) |
 | `datos/frases_reales_5.jsonl` | 23 titulares, 19 del INE y 4 de otros organismos. Ya usados (2026-12-26) |
+| `datos/frases_reales_6.jsonl` | 35 frases de políticos: 21 con dato del INE y 14 sin él. Ya usadas (2026-12-26) |
 | `datos/busqueda.jsonl` | 45 frases con su tabla: 22 de ajuste y 23 reservadas para la medida final |
 | `scripts/crear_catalogo.py`, `evaluar_busqueda.py` | Rehace el catálogo; mide el buscador |
 | `src/comprobador/principales.py` | Las series más citadas, a mano: fechas, meses y trimestres |
@@ -138,14 +139,24 @@ python -m comprobador E03 E21
 34. **Medio punto de diferencia en un mes o trimestre puede ser una revisión del INE** (`MARGEN_REVISADO`): no se juzga. En
    precios no se aplica: el IPC tiene su propio margen.
 35. **El signo lo da el verbo más cercano antes de la cifra** (`_signo`), sin contar lo que va detrás de «tras» o «pese a».
-36. **Con mes o trimestre, la serie de `principales.py` se ofrece siempre**, aunque el modelo la puntúe bajo. Decide la persona.
+36. **Las series de `principales.py` se ofrecen siempre**, aunque el modelo las puntúe bajo: tiraba «Electricidad» en una frase
+   sobre la electricidad. No suben de puesto y decide la persona.
 37. **Semana Santa o «en un mes» no se juzgan:** el INE no publica ese plazo.
+
+38. **«Bajó 11 puntos» es la diferencia de una tasa.** «La tasa bajó un 40 %» solo se juzga si la tasa era menor de 40: si no,
+   podrían ser puntos (`_ambiguo`).
+39. **Si solo se cumple partiendo de otro trimestre, no es falso** (`dudoso`): «desde 2022» puede ser desde el cierre de 2021.
+40. **El alquiler no se juzga con el IPC:** mide los contratos en vigor y los políticos hablan de los pisos que se anuncian.
 
 ## Pendiente antes de seguir
 
+- [ ] Sexta medida (2026-12-26), 35 frases de políticos: de las 21 con dato del INE, 3 bien, 2 a medias, 10 calladas y 6 mal; en las
+      otras 14 se calla en 13. Arreglos hechos después, sin medir con frases nuevas. Falta: separar tres cifras en una frase,
+      «del 26 % al 20 %» sin años y juzgar con los datos de la fecha en que se dijo.
+
 - [ ] Quinta medida (2026-12-26), 19 titulares del INE: 6 bien, 3 a medias, 5 callados y 5 mal; en los 4 de otros organismos se
       calla. Arreglos hechos después, sin medir con frases nuevas. Falta: al separar una frase, el LLM pierde el
-      sujeto («el tipo supera el 3 %») y se busca otra cosa. **Toca medir con frases de políticos, no de prensa.**
+      sujeto («el tipo supera el 3 %») y se busca otra cosa.
 
 - [ ] Cuarta medida (2026-12-24), 24 titulares con meses o trimestres: 5 bien, 1 a medias, 11 callados y 7 mal. Arreglos
       hechos después, sin medir con frases nuevas. Los tres fallos que quedaban (dos cifras del mismo

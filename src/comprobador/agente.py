@@ -82,7 +82,10 @@ from .series import (
 )
 
 MAX_BUSQUEDAS = 2
-DESDE_CUANDO = "¿Desde qué año? También puedes decir «en el último año»."
+DESDE_CUANDO = (
+    "¿Desde cuándo? Dime un año, «en el último año» o un trimestre, como «en el tercer trimestre "
+    "de 2026»."
+)
 ANIO_DEL_PERIODO = "¿De qué año es ese dato?"
 MESES_SUELTOS = "varios meses o una variación mensual"
 # Por debajo de este parecido, la serie no se propone. Elegido con 94 frases ya usadas: conserva
@@ -155,12 +158,13 @@ def reescribir(frase: str) -> str:
 
 def _buscable(f: FichaRevisada, dicho: Dicho | None = None) -> bool:
     """Los detalles que no impiden buscar un cambio en las tablas del INE."""
-    if f.detalle == MESES_SUELTOS and dicho and dicho.periodo:
-        return True
+    if f.detalle == MESES_SUELTOS and dicho and (dicho.periodo or dicho.hace):
+        return True  # también «en los últimos 12 meses»
     return not f.detalle or f.detalle in CON_TABLAS | {VARIOS_ANIOS, "una parte del índice"}
 
 
 RECORD = "una tendencia o un récord"
+SIN_SUJETO = r"de (?:l[oa]s (?:que|cuales)|ell[oa]s)\b"
 
 
 def _citadas(frase: str, dicho: Dicho) -> list[Serie]:
@@ -207,17 +211,22 @@ def acumula(e: Estado) -> bool:
     if dicho.cuenta == "suma":
         return True  # las reglas fijas leen un año, no suman varios
     juzgada = e["respuesta"].veredicto in (Veredicto.CORRECTO, Veredicto.FALSO)
+    if e["respuesta"].veredicto == Veredicto.FALSO and f.indicador == "paro" and not dicho.anio:
+        return True  # las reglas comparan un solo trimestre, y con otro podría cumplirse
     return not (juzgada and dicho.desde and not f.ya_es_variacion)
 
 
 def sin_versiones_viejas(opciones: list[Resultado]) -> list[Resultado]:
-    """De dos series con el mismo nombre que comparan fechas, solo la que llega más lejos."""
+    """De dos series con el mismo nombre, solo la que llega más lejos.
+
+    Si la frase dice el año, un dato suelto ya es de ese año y no hay nada que quitar.
+    """
     fin = {}
+    hasta = lambda r: re.search(r"\d{4}", r.cambio.fin if r.cambio else r.dato.periodo)[0]  # noqa: E731
     for r in opciones:
-        if r.cambio:
-            nombre = nombre_claro(r.serie)
-            fin[nombre] = max(fin.get(nombre, ""), r.cambio.fin[:4])
-    return [r for r in opciones if not r.cambio or r.cambio.fin[:4] == fin[nombre_claro(r.serie)]]
+        nombre = nombre_claro(r.serie)
+        fin[nombre] = max(fin.get(nombre, ""), hasta(r))
+    return [r for r in opciones if hasta(r) == fin[nombre_claro(r.serie)]]
 
 
 class Agente:
@@ -316,6 +325,8 @@ class Agente:
         if respuesta.veredicto not in (Veredicto.CORRECTO, Veredicto.FALSO):
             if ajena := self._ajena(e["frase"]):
                 return {"respuesta": ajena, "dicho": leer_cifra(e["frase"]), "ajena": True}
+        # «¿De qué año a qué año?» también se resuelve preguntando desde cuándo.
+        falta = falta or respuesta.tipo == "pregunta" and leer_cifra(e["frase"]) is not None
         if falta and de_aqui and _buscable(f) and sin_partida(e["frase"]):
             respuesta = Respuesta(tipo="pregunta", texto=DESDE_CUANDO)
         dicho = leer_cifra(e["frase"])
@@ -347,12 +358,16 @@ class Agente:
         partes = mismo_dato(e["frase"])
         sin_record = bool(partes) and bool(re.search(RECORD_FINAL, e["frase"], re.I))
         if partes or fiables(e["frase"], partes := self.partidor(e["frase"])):
+            # «De las que 120.000 son jóvenes» no se entiende sola: no se ofrece.
+            enteras = [p for p in partes if not re.match(SIN_SUJETO, p, re.I)] or partes
+            avisos = " El récord no lo compruebo." if sin_record else ""
+            if len(enteras) < len(partes):
+                avisos += " Quito lo que no se entiende por separado."
             return {
                 "respuesta": Respuesta(
                     tipo="partes",
-                    texto=f"Tu frase lleva {len(partes)} cifras. ¿Cuál compruebo?"
-                    + (" El récord no lo compruebo." if sin_record else ""),
-                    opciones=con_la_fecha(e["frase"], partes),
+                    texto=f"Tu frase lleva {len(partes)} cifras. ¿Cuál compruebo?" + avisos,
+                    opciones=con_la_fecha(e["frase"], enteras),
                 ),
                 "pasos": ["Separo la frase en afirmaciones de una cifra."],
             }
@@ -432,7 +447,7 @@ class Agente:
         for serie in e["elegidas"]:
             r = comparar(e["frase"], e["dicho"], serie, self.ine)
             if r.se_cumple is None and not (
-                r.otra_magnitud or r.incompleto or r.hace_poco or r.revisado
+                r.otra_magnitud or r.incompleto or r.hace_poco or r.revisado or r.dudoso
             ):
                 descartes.append((serie.codigo, r.motivo))
             elif (r.dato.valor, r.dato.periodo) not in vistos:
@@ -446,11 +461,10 @@ class Agente:
         puntuadas = [
             (1.0 if r.serie.codigo in fijas else self.medidor(frase, r.serie), r) for r in opciones
         ]
-        if e["dicho"].periodo:
-            # Con los datos de un mes el filtro quita también las buenas. Se ofrecen, sin subirlas.
-            puntuadas = [
-                (max(p, UMBRAL) if r.serie.codigo in citadas else p, r) for p, r in puntuadas
-            ]
+        # El filtro también quita las buenas: «Electricidad» en una frase sobre la electricidad. Las
+        # puestas a mano se ofrecen siempre, sin subirlas de puesto, y decide la persona.
+        a_mano = citadas | {s.codigo for s in sueltas(e["frase"], e["dicho"])}
+        puntuadas = [(max(p, UMBRAL) if r.serie.codigo in a_mano else p, r) for p, r in puntuadas]
         descartes += [(r.serie.codigo, "mide otra cosa") for p, r in puntuadas if p < UMBRAL]
         # La que más se parece, la primera. No se mira si la cifra cuadra.
         puntuadas.sort(key=lambda x: -x[0])
