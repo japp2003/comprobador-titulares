@@ -237,6 +237,12 @@ def frente_a_cambio(
     return Dice(dice, f"Es {decir(cambio)}." if cambio else "No hay diferencia.")
 
 
+REVISION = (
+    "La diferencia es pequeña y el INE revisa estos datos después de publicarlos, así que pudo ser "
+    "la cifra de entonces. No la juzgo."
+)
+
+
 def de_serie(r: Resultado) -> str:
     """El dato de la serie que ha elegido el usuario."""
     if r.cambio:
@@ -263,6 +269,8 @@ def de_serie(r: Resultado) -> str:
         f"habla de {antes}{cantidad}",
         redondeo=not antes and _lejos(abs(dato.valor), abs(dicho.valor)),
     )
+    if r.revisado:
+        return f"{texto} La frase {dice.texto}. {REVISION}"
     if r.se_cumple is None:
         return (
             f"{texto} La frase {dice.texto}: están tan lejos que seguramente no miden lo mismo, "
@@ -285,11 +293,18 @@ def _de_cambio(r: Resultado) -> str:
     texto = f"Según el INE, entre {inicio} y {fin} el dato de {nombre_claro(r.serie)} {cuanto}"
     if dicho.tramo:
         texto = texto.replace(f"entre {inicio} y", f"entre {mes(c.inicio)} y", 1)
+    if c.inicio[:4] == c.fin[:4] and dicho.tramo != "anterior":
+        texto = (
+            f"Según el INE, desde {mes(c.inicio)} hasta {mes(c.fin)} el dato de "
+            f"{nombre_claro(r.serie)} {cuanto} frente a los mismos meses del año anterior"
+        )
     if cifra(bajo) != cifra(alto):
         texto += f", según el momento de {inicio} desde el que se cuente"
     antes = {"mas": "más de ", "menos": "menos de ", "igual": ""}[dicho.operador]
     dentro = c.bajo <= dicho.valor <= c.alto or -c.alto <= dicho.valor <= -c.bajo
     dice = Dice(f"habla de {antes}un {cifra(dicho.valor)} %", redondeo=not antes and not dentro)
+    if r.revisado:
+        return f"{texto}. La frase {dice.texto}. {REVISION}"
     if r.hace_poco:
         return (
             f"{texto}. La frase {dice.texto}. Con los datos de {mes(r.hace_poco)} sí se cumplía, "

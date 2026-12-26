@@ -162,6 +162,34 @@ Los nombres del INE ("Urbano por metro. Viajeros transportados") se aclaran con 
   denunciados, los delitos con condena. Ahí hay que pulsar "Ninguna".
 - Las frases las escribió un LLM (Claude) y son pocas.
 
+### Quinta medida: más titulares con meses y trimestres
+
+23 titulares nuevos de 2026 (`datos/frases_reales_5.jsonl`): 19 con datos del INE y 4 de otros organismos. Una sola pasada,
+con el código y las referencias fijados antes. Los eligió y revisó Claude. Son de prensa y de temas que el chat ya
+conocía (hipotecas, compraventas, turismo, empleo): **es el caso fácil, no el de las frases de políticos**.
+
+| Resultado | Con dato del INE (19) | De otro organismo (4) |
+|---|---|---|
+| Bien | 6 | — |
+| A medias: una parte bien y otra no | 3 | — |
+| Se calla | 5 | 4 |
+| Serie, cuenta o veredicto equivocado | 5 | 0 |
+
+- **Resuelve del todo 6 de 19** (IC 95 %: 15 % a 54 %). En la cuarta fueron 5 de 24; con tan pocos casos, esa diferencia no
+  demuestra una mejora.
+- Ningún «falso» sin preguntar antes.
+- **El peor fallo:** «subió un 1,6 % en junio tras cinco meses a la baja» salía «falso», con la serie buena, porque el código
+  tomaba el signo de «a la baja».
+- Otros fallos: leer «por primera vez en casi 5 años» como un plazo, mirar albergues en vez de hoteles y no ofrecer el
+  total de ejecuciones hipotecarias.
+
+Corregido **después de medir**, sin medir con titulares nuevos: los fallos de esta lista. Al repetir los
+5 equivocados, 2 salen bien, 1 avisa de que puede ser una revisión y 2 se callan.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_5
+```
+
 ### Cuarta medida: titulares con meses y trimestres
 
 24 titulares de prensa de 2026 con datos mensuales o trimestrales del INE (`datos/frases_reales_4.jsonl`). Se midió
@@ -323,7 +351,12 @@ frases reales nuevas**.
 - **Resta** dos trimestres: «la EPA crea 73.600 empleos» compara con el trimestre anterior. Si dice «interanual», con el
   mismo trimestre del año antes.
 - **Calcula la subida** si el INE solo publica la cantidad: «las ventas de viviendas caen un 22 % en octubre».
-- Si falta el año, lo pregunta. No junta porcentajes de varios meses («suben un 3 % hasta mayo»).
+- **Acumulado:** «los turistas crecen un 4,9 % hasta octubre» compara esos meses con los mismos del año anterior. Solo con lo
+  que se suma; con los precios no lo juzga.
+- **Una cantidad y su cambio:** «41.626 hipotecas, un 19,6 % menos» se separa por código en dos frases, sin el LLM.
+- **Revisiones:** el INE corrige los datos después de publicarlos. La prensa dio un 15,8 % de subida de los embargos y hoy es un
+  15,49 %. Si la diferencia no pasa de 0,5 puntos, no la llama falsa: avisa y no juzga. El margen es una decisión.
+- Si falta el año, lo pregunta.
 - La población se cuenta el primer día de cada trimestre: lo que crece en el tercero se ve en el dato del cuarto.
 
 ### Lo que publican otros organismos

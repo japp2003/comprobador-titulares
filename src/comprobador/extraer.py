@@ -209,7 +209,8 @@ MESES = (
 ).split("|")
 ORDINALES = {"primer": 1, "segundo": 2, "tercer": 3, "cuarto": 4, "último": 4}
 TRIMESTRE = re.compile(
-    r"(?:(primer|segundo|tercer|cuarto|último) trimestre|\b([1-4])\s?t\b|\bt([1-4])\b)"
+    r"(?:(primer|segundo|tercer|cuarto|último) trimestre"
+    r"|\b([1-4])\s?(?:t\b|º? ?trimestre\b)|\bt([1-4])\b)"
 )
 MES = re.compile(rf"(hasta )?\b({'|'.join(MESES)})\b")
 
@@ -251,6 +252,13 @@ CAMBIO = (
     r"|caros?\b|caras?\b|barat|estanc|mantien|mantuv|variaci|revaloriz|recesi|números rojos"
     r"|rebot|remont|anot)"
 )
+
+
+def sin_contexto(t: str) -> str:
+    """Quita «tras cinco meses a la baja»: esa bajada no es la de la cifra."""
+    quitar = lambda m: m[0] if re.search(r"%|por ciento|euros|millones|personas", m[0]) else " "  # noqa: E731
+    t = re.sub(r"\b(?:tras|después de|pese a|a pesar de)\b[^,.;:]*", quitar, t)
+    return re.sub(r"\ba la baja\b", " ", t)
 
 
 def _dice_algo_mas(t: str) -> bool:
@@ -342,8 +350,9 @@ def quitar_inventos(ficha: Ficha, texto: str) -> FichaRevisada:
         precision = "mas_de"
     elif re.search(r"menos de\b|menos del\b|por debajo|no lleg", t):
         precision = "menos_de"
-    sube = re.search(r"\b(?:sub|aument|crec|encarec|increment)", t)
-    baja = re.search(r"\b(?:baj|ca[ey]|descen|reduj|reduc|abarat|disminu|contra[ij])", t)
+    propio = sin_contexto(t)
+    sube = re.search(r"\b(?:sub|aument|crec|encarec|increment)", propio)
+    baja = re.search(r"\b(?:baj|ca[ey]|descen|reduj|reduc|abarat|disminu|contra[ij])", propio)
     # La inflación que se modera baja; el PIB que modera su crecimiento sigue subiendo.
     if re.search(r"\bmoder", t):
         sube, baja = (None, True) if tema in ("inflacion", "paro") else (True, None)

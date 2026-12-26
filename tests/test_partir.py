@@ -8,8 +8,8 @@ from test_agente import montar, preguntar
 
 from comprobador.agente import DESDE_CUANDO, completar
 from comprobador.chat import Mensaje
-from comprobador.partir import fiables
-from comprobador.series import sin_partida
+from comprobador.partir import con_la_fecha, fiables, mismo_dato
+from comprobador.series import leer_cifra, sin_partida
 
 DOS = "El paro baja un 10 % y el empleo sube un 5 % en 2025"
 BIEN = ["El paro baja un 10 % en 2025", "El empleo sube un 5 % en 2025"]
@@ -95,3 +95,68 @@ def test_pregunta_desde_cuando_y_une_la_respuesta():
     assert completar(mensajes)[0].texto == "Las cosas han subido un 43 % desde 2018"
     agente.responder(mensajes)
     assert buscador.consultas
+
+
+@pytest.mark.parametrize(
+    ("frase", "partes"),
+    [
+        (
+            "Se venden 500 coches en mayo, un 3,5% más",
+            ["Se venden 500 coches en mayo", "Se venden coches en mayo, un 3,5% más"],
+        ),
+        (
+            "La venta de coches cae un 13,4% en mayo, con 54.548 unidades",
+            [
+                "La venta de coches cae un 13,4% en mayo",
+                "La venta de coches cae en mayo, con 54.548 unidades",
+            ],
+        ),
+        ("El paro baja en 500 personas, un 3 % menos", []),
+        ("Se venden 500 coches en mayo, un 3 % más que en 2024", []),
+        ("El paro sube al 10 % en mayo, con 500 parados más", []),
+        ("El pan sube un 5 % y la leche un 7 %", []),
+    ],
+)
+def test_una_cantidad_y_su_cambio_se_separan_sin_el_modelo(frase, partes):
+    assert mismo_dato(frase) == partes
+
+
+def test_la_cantidad_no_se_confunde_con_el_cambio():
+    una, otra = mismo_dato("La venta de coches cae un 13,4% en mayo, con 54.548 unidades")
+    assert leer_cifra(una).quiere_variacion
+    assert leer_cifra(otra).cuenta == "variacion" and leer_cifra(otra).tramo is None
+    assert leer_cifra("Se venden coches en mayo, un 3,5% menos").quiere_variacion
+
+
+def test_el_record_del_final_no_estorba():
+    frase = "La venta de coches sube un 10,8% en mayo con 45.907 unidades, máximos en 16 años"
+    assert mismo_dato(frase) == [
+        "La venta de coches sube un 10,8% en mayo",
+        "La venta de coches sube en mayo, con 45.907 unidades",
+    ]
+
+
+def test_el_gasto_en_euros_pierde_el_verbo_que_sobra():
+    _, cambio = mismo_dato("El gasto supera los 7.800 millones de euros en enero, un 9,3% más")
+    assert cambio == "El gasto en enero, un 9,3% más"
+
+
+def test_la_fecha_del_titulo_vale_para_todas_las_partes():
+    frase = "EPA tercer trimestre 2026: el paro sube al 10 % y el empleo marca 22 millones"
+    partes = ["EPA tercer trimestre 2026: el paro sube al 10 %", "el empleo marca 22 millones"]
+    assert con_la_fecha(frase, partes) == [
+        partes[0],
+        "el empleo marca 22 millones en el tercer trimestre de 2026",
+    ]
+    assert con_la_fecha("Datos: el paro sube", ["a", "b"]) == ["a", "b"]
+
+
+def test_el_anio_no_impide_separar_y_no_se_pierde_el_sujeto():
+    frase = "En mayo de 2025 se vendieron 41.626 coches, un 19,6 % menos"
+    assert mismo_dato(frase) == [
+        "En mayo de 2025 se vendieron 41.626 coches",
+        "En mayo de 2025 se vendieron coches, un 19,6 % menos",
+    ]
+    assert mismo_dato("La venta de coches cae un 5 % en mayo de 2025, con 500 unidades")[1] == (
+        "La venta de coches cae en mayo de 2025, con 500 unidades"
+    )

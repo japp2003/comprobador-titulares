@@ -9,10 +9,13 @@ from comprobador.agente import ANIO_DEL_PERIODO, completar
 from comprobador.chat import Mensaje
 from comprobador.extraer import _mide_otra_cosa
 from comprobador.nombres import describir
+from comprobador.principales import principales
 from comprobador.series import (
     INE,
+    _signo,
     como_cambio,
     comparar,
+    es_de_otro_alojamiento,
     falta_anio,
     leer_cifra,
     no_es_el_cambio,
@@ -55,7 +58,6 @@ def test_lee_el_mes_o_el_trimestre(frase, esperado):
     [
         "Entre abril y junio de 2025 hubo 40 millones de viajeros",
         "En el segundo semestre de 2025 hubo 60 millones de viajeros",
-        "Los precios han subido un 3 % hasta mayo de 2025",
         "Las ventas bajaron un 2 % en mayo de 2025 respecto al mes anterior",
     ],
 )
@@ -180,9 +182,7 @@ def test_aparta_el_error_de_la_encuesta_y_lo_que_varia_en_un_mes(nombre, frase, 
 
 
 def test_cuantos_hay_no_es_cuanto_ha_bajado():
-    d = leer_cifra(
-        "El paro baja en el segundo trimestre de 2024, pero hay 3 millones de parados"
-    )
+    d = leer_cifra("El paro baja en el segundo trimestre de 2024, pero hay 3 millones de parados")
     assert (d.cuenta, d.tramo) == ("variacion", None)
     d = leer_cifra("En el segundo trimestre de 2024 hay 30.000 parados menos")
     assert d.cuenta == "diferencia"
@@ -197,3 +197,85 @@ def test_cuantos_hay_no_es_cuanto_ha_bajado():
 )
 def test_las_reglas_fijas_no_juzgan_otra_cosa(tema, frase):
     assert _mide_otra_cosa(tema, frase)
+
+
+def test_la_subida_hasta_un_mes_solo_se_calcula_si_los_meses_se_suman():
+    frase = "Los viajeros suben un 20 % hasta febrero de 2025"
+    filas = [(2024, 1, 100), (2024, 2, 100), (2025, 1, 110), (2025, 2, 130)]
+    r = comparar(frase, leer_cifra(frase), HOTELES, Fuente(filas))
+    assert r.se_cumple
+    assert "frente a los mismos meses del año anterior" in redactar.de_serie(r)
+    precios = leer_cifra("Los precios han subido un 3 % hasta mayo de 2025")
+    assert not series.misma_unidad(serie("IPC", "Índice", "Índice general."), precios)
+
+
+def test_una_diferencia_pequena_puede_ser_una_revision():
+    filas = [(2024, 6, 1000), (2025, 6, 1155)]
+    for cifra, juzga in (("15,8", None), ("15,5", True), ("17", False)):
+        frase = f"Los viajeros suben un {cifra} % en junio de 2025"
+        r = comparar(frase, como_cambio(leer_cifra(frase), frase), HOTELES, Fuente(filas))
+        assert r.se_cumple is juzga
+        assert r.revisado is (juzga is None)
+        assert ("revisa" in redactar.de_serie(r)) is r.revisado
+
+
+@pytest.mark.parametrize(
+    ("frase", "codigos"),
+    [
+        ("Las ventas minoristas caen un 1 %", ["ICM3821"]),
+        ("Los embargos de vivienda habitual suben", ["EH1296"]),
+        ("Las ejecuciones hipotecarias suben", ["EH99", "EH219", "EH1296"]),
+        ("Las ejecuciones hipotecarias sobre viviendas suben", ["EH219", "EH1296"]),
+        ("El gasto de los turistas sube", ["FREG647"]),
+        ("El gasto medio diario de los turistas sube", []),
+        ("Las pernoctaciones en campings suben", []),
+        ("Las pernoctaciones suben", ["EOT25"]),
+        ("La creación de empresas cae", ["SM21483"]),
+    ],
+)
+def test_series_mas_citadas(frase, codigos):
+    assert [s.codigo for s in principales(frase)] == codigos
+
+
+def test_un_trimestre_de_una_serie_mensual_compara_los_tres_meses():
+    frase = "Los viajeros suben un 20 % en el primer trimestre de 2025"
+    filas = [(2024, m, 100) for m in (1, 2, 3)] + [(2025, 1, 90), (2025, 2, 110), (2025, 3, 160)]
+    r = comparar(frase, como_cambio(leer_cifra(frase), frase), HOTELES, Fuente(filas))
+    assert r.se_cumple and r.cambio.inicio == "2025-M01"
+    assert "desde enero de 2025 hasta marzo de 2025" in redactar.de_serie(r)
+
+
+@pytest.mark.parametrize("cuando", ["el 3T de 2025", "el T3 de 2025", "el 3º trimestre de 2025"])
+def test_el_numero_del_trimestre_no_es_una_cifra(cuando):
+    d = leer_cifra(f"Los viajeros suben un 5 % en {cuando}")
+    assert (d.texto, d.periodo, d.anio) == ("5", "T3", 2025)
+
+
+@pytest.mark.parametrize(
+    ("frase", "signo"),
+    [
+        ("Los viajeros suben un 5 % en junio tras cinco meses a la baja", 1),
+        ("Los viajeros suben un 5 % pese a caer los precios", 1),
+        ("Los viajeros vuelven a caer y se desploman un 5 % tras subir en mayo", -1),
+        ("Los viajeros son un 5 % menos tras la subida de precios", -1),
+        ("Se han perdido 500 empleos", -1),
+    ],
+)
+def test_el_signo_es_el_del_verbo_de_la_cifra(frase, signo):
+    assert _signo(frase) == signo
+
+
+def test_no_mira_los_albergues_si_la_frase_habla_de_hoteles():
+    albergues = serie("EOA", "Pernoctaciones", "Pernoctaciones.")
+    assert es_de_otro_alojamiento("Las noches de hotel suben", albergues)
+    assert not es_de_otro_alojamiento("Las noches en albergues suben", albergues)
+
+
+@pytest.mark.parametrize("cuando", ["en Semana Santa", "en un solo mes"])
+def test_no_inventa_el_periodo_si_el_ine_no_lo_publica(cuando):
+    assert leer_cifra(f"Los viajeros suben un 5 % {cuando}") is None
+
+
+def test_primera_vez_en_cinco_anios_no_es_un_plazo():
+    d = leer_cifra("Las ventas caen un 0,2 % en julio y el empleo, por primera vez en casi 5 años")
+    assert (d.hace, d.periodo, d.texto) == (None, "M07", "0,2")

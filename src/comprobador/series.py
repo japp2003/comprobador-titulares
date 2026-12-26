@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from .buscar import DATOS, Buscador, Tabla, palabras
 from .extraer import CAMBIO as VERBOS
-from .extraer import LUGARES, MESES, MODELO, OLLAMA, buscar_periodos, normalizar
+from .extraer import LUGARES, MESES, MODELO, OLLAMA, buscar_periodos, normalizar, sin_contexto
 from .letras import a_cifras
 
 API = "https://servicios.ine.es/wstempus/js/ES"
@@ -84,20 +84,23 @@ SUMA_ANIOS = (
 # Con esto, la cifra no es lo acumulado: es una media, el dato de un año o un récord.
 NO_ACUMULA = (
     r"\banual|cada año|al año\b|de media|interanual|\bmayor\b|récord|nunca|máxim|mínim|\blleva"
-    r"|más (?:alt|baj)[oa]|\bpeor|\bmejor\b"
+    r"|más (?:alt|baj)[oa]|\bpeor|\bmejor\b|primera vez"
 )
 BAJA = (
     r"\b(?:baj[aóeo]|ca[eyí]|desplom|reduc|reduj|descen|abarat|disminu|hund|perd|barat|destru)"
     r"|(?:%|por ciento) menos\b|\d(?: de)?(?: \w+){0,2} menos\b(?! de)"
     r"|\d menos de \w+ que\b"
 )
+SUBE = r"\b(?:sub|aument|crec|encarec|increment|dispar|escal|repunt|elev|trep|avanz|rebot|remont)"
 # "Se han creado 3 millones de empleos" resta dos fechas; "han llegado 3 millones" suma los años.
 RESTA = (
     rf"{VERBOS}|\b(?:cread|creamos|crea(?:n|ron)?\b|gener[aóe]|perd|ganad|ganamos|destru)"
     r"|\d(?: de)?(?: \w+){0,2} (?:más|menos)\b(?! de)"
     r"|\d (?:más|menos) de \w+ que\b"
 )
-TOTAL = r"\b(?:tienen?|quedan?|hay|son|suman?)(?: todavía| aún| ya| más de| unos| casi)* *$"
+TOTAL = (
+    r"\b(?:con|tienen?|quedan?|hay|son|suman?)(?: todavía| aún| ya| más de| unos| unas| casi)* *$"
+)
 EMPLEO = r"\b(?:cre|gener|perd|gan|destru)\w+ .*(?:empleo|puestos de trabajo|ocupad|trabajador)"
 NUEVOS = r"\bnuev[oa]s (?:ocupad|parad|emple|puestos|trabajador)"
 # "Hasta mayo" o "en los cinco primeros meses": lo que va del año.
@@ -191,7 +194,9 @@ def cifras(t: str) -> list[re.Match]:
     """Las cifras de un texto ya normalizado, sin los años, las edades ni los plazos."""
     tapar = lambda m: "_" * len(m[0])  # noqa: E731  # sin mover las demás de sitio
     edades = r"(?:menores|mayores|más|menos) de \d+ años|entre \d+ y \d+ años"
-    for patron in (HACE, PRIMEROS_MESES, ANIO_SUELTO, edades):
+    edades += r"|primera vez en [\w ]{1,15} (?:años|meses|décadas)"
+    trimestres = r"\b[1-4] ?(?:t\b|º? ?trimestre\b)|\bt[1-4]\b"
+    for patron in (HACE, PRIMEROS_MESES, ANIO_SUELTO, edades, trimestres):
         t = re.sub(patron, tapar, t)
     # "134743 millones" ya viene multiplicado por normalizar().
     return list(re.finditer(r"(?<!_)\d+(?:,\d+)?", t))
@@ -230,8 +235,13 @@ def leer_cifra(frase: str) -> Dicho | None:
     periodo, hasta_mes = (None, False) if desde or hace else _periodo(t)
     if periodo == VARIOS:
         return None
-    if periodo and unidad == "porcentaje" and (hasta_mes or re.search(NO_ANUAL, t)):
-        return None  # "han subido un 3 % hasta mayo" no es la variación anual, la que hay
+    if periodo and unidad == "porcentaje" and re.search(NO_ANUAL, t):
+        return None
+    if hasta_mes and unidad == "porcentaje":
+        # "Un 5 % más de turistas hasta mayo" compara esos meses con los mismos del año antes.
+        if not re.search(rf"{VERBOS}|(?:%|por ciento) (?:más|menos)\b", t):
+            return None
+        tramo = "hasta"
     if periodo and unidad in ("recuento", "euros"):
         nivel = re.search(r"(?:\ba|\bal|\bhasta)(?: los| las| el)? *$", delante)
         # "El paro baja, pero aún hay 2 millones de parados" dice cuántos hay, no cuánto baja.
@@ -262,7 +272,11 @@ def leer_cifra(frase: str) -> Dicho | None:
         operador = "mas"
     elif re.search(r"(?:menos de|por debajo del?|no llega\w* a)(?: los| las| el| un)? *$", delante):
         operador = "menos"
-    cambio = re.search(r"\b(?:sub[ei]|baj[aóe]|crec|aument|ca[eyí]|dispar|desplom|reduc)", t)
+    cambio = re.search(
+        r"\b(?:sub[ei]|baj[aóe]|crec|aument|ca[eyí]|dispar|desplom|reduc)"
+        r"|(?:%|por ciento) (?:más|menos)\b",
+        t,
+    )
     if desde or hace:
         cambio = re.search(rf"{VERBOS}|(?:%|por ciento) (?:más|menos)\b", t)
         if cuenta == "variacion" and (unidad != "porcentaje" or not cambio):
@@ -283,6 +297,8 @@ def leer_cifra(frase: str) -> Dicho | None:
 
 
 VARIOS = "varios"
+# El INE no publica estos plazos: compararlos con el último mes sería otra cosa.
+SIN_FECHAS = r"\bsemana santa\b|\bnavidad|\b(?:en|de) un (?:solo |único )?mes\b"
 NO_ANUAL = r"\bmensual|(?:mes|trimestre) (?:anterior|previo|pasado)|trimestral|en un mes\b"
 DE_ANIO = rf"interanual|mismo (?:mes|trimestre|periodo)|{UN_ANIO}|\baño (?:antes|anterior)\b"
 
@@ -298,6 +314,8 @@ def _periodo(t: str) -> tuple[str | None, bool]:
     hasta = bool(re.search(HASTA, t))
     if hasta:
         t = re.sub(r"\b(?:entre|de|desde) enero (?:y|a|hasta)", "hasta", t)
+    if re.search(SIN_FECHAS, t):
+        return VARIOS, False
     periodos, _ = buscar_periodos(t, "inflacion")  # con este tema no pasa los meses a trimestres
     if len(periodos) > 1 or re.search(r"\bsemestre\b", t):
         return VARIOS, False
@@ -385,6 +403,7 @@ def ocultar_cifra(frase: str) -> str:
     return re.sub(rf"\b{sin_anios}\d[\d.]*(?:,\d+)?(?![\d.,]*\d){edades}", "X", frase)
 
 
+MARGEN_REVISADO = Decimal("0.5")  # puntos; es una decisión, no una regla oficial
 ESPERA = 1  # segundos antes de repetir una petición fallida
 
 
@@ -485,6 +504,8 @@ def misma_unidad(serie: Serie, dicho: "Dicho") -> bool:
         suma = dicho.cuenta == "suma"
         return suya == dicho.unidad and (not suma or serie.tabla.operacion in SE_SUMAN)
     if dicho.acumula:
+        if dicho.tramo == "hasta" and serie.tabla.operacion not in SE_SUMAN:
+            return False  # los precios no se suman: "un 3 % hasta mayo" sería ambiguo
         # Una tasa que pasa del 10 al 8 % baja 2 puntos o un 20 %: es ambiguo.
         return suya not in ("porcentaje", "por mil")
     return suya == dicho.unidad
@@ -524,6 +545,7 @@ def candidatas(frase: str, dicho: Dicho | None, tablas: list[Tabla], ine: INE) -
             if not es_de_otro_origen(frase, s)
             and not es_de_otro_sexo(frase, s)
             and not no_es_el_cambio(frase, s)
+            and not es_de_otro_alojamiento(frase, s)
         ]
         if not series:
             continue
@@ -573,6 +595,20 @@ def no_es_el_cambio(frase: str, serie: Serie) -> bool:
         return True
     al_mes = re.search(r"variaci\w+ (?:mensual|trimestral)", serie.nombre.lower())
     return bool(al_mes) and not re.search(NO_ANUAL, normalizar(frase).lower())
+
+
+OTROS_ALOJAMIENTOS = {
+    "EOAC": r"camping",
+    "EOAP": r"apartament",
+    "EOTR": r"rural",
+    "EOA": r"albergue",
+}
+
+
+def es_de_otro_alojamiento(frase: str, serie: Serie) -> bool:
+    """«Las noches de hotel» no se miran en los albergues."""
+    suyo = OTROS_ALOJAMIENTOS.get(serie.tabla.operacion)
+    return bool(suyo) and not re.search(suyo, frase.lower())
 
 
 def es_de_otro_origen(frase: str, serie: Serie) -> bool:
@@ -781,6 +817,26 @@ def leer_tramo(serie: Serie, dicho: Dicho, ine: INE) -> Cambio | None:
             valor_inicio=partes[0] * escala,
             valor_fin=partes[-1] * escala,
         )
+    # "El tercer trimestre" son tres meses en una serie mensual: se comparan los tres.
+    trimestre = not trimestral and not de_mes and dicho.tramo == "anual"
+    if dicho.cuenta == "variacion" and (dicho.tramo == "hasta" or trimestre):
+        primero = n - 2 if trimestre else 1
+        b, a = (
+            [valores.get((anio, base + p)) for p in range(primero, n + 1)]
+            for anio in (dicho.anio, dicho.anio - 1)
+        )
+        if not (suma or trimestre) or None in a + b or sum(a) <= 0:
+            return None
+        cambio = (sum(b) / sum(a) - 1) * 100
+        return Cambio(
+            cuenta="variacion",
+            bajo=cambio,
+            alto=cambio,
+            inicio=nombre(dicho.anio, primero),
+            fin=nombre(dicho.anio, n),
+            valor_inicio=sum(a) * escala,
+            valor_fin=sum(b) * escala,
+        )
     if suma and dicho.cuenta == "diferencia":
         return None  # "3.000 hipotecas menos en mayo": ¿que en abril o que hace un año?
     if dicho.tramo == "hasta":
@@ -975,6 +1031,7 @@ class Resultado(BaseModel):
     otra_magnitud: bool = False
     hace_poco: str = ""  # hasta cuándo se cumplía, si ya no
     incompleto: bool = False  # el tiempo que falta por contar podría cambiar el resultado
+    revisado: bool = False  # la diferencia es tan pequeña que puede ser una revisión del INE
     serie: Serie | None = None
     dato: Dato | None = None
     dicho: Dicho | None = None
@@ -1015,7 +1072,7 @@ def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
         return no("no es del lugar que dice la frase")
     if es_de_otro_origen(frase, serie):
         return no("no es del grupo que dice la frase")
-    signo = -1 if re.search(BAJA, normalizar(frase).lower()) else 1
+    signo = _signo(frase)
     if dicho.acumula:
         return _comparar_cambio(dicho, serie, ine, signo, no)
     try:
@@ -1038,7 +1095,36 @@ def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
         "menos": real < n_dicho,
         "igual": abs(real - n_dicho) <= margen(dicho),
     }[dicho.operador]
+    if not ok and dicho.quiere_variacion and _puede_ser_revision(dicho, serie, real):
+        return no("puede ser una revisión", dato=dato, revisado=True)
     return Resultado(se_cumple=ok, motivo="", serie=serie, dato=dato, dicho=dicho)
+
+
+def _puede_ser_revision(dicho: Dicho, serie: Serie, real: Decimal) -> bool:
+    """El INE publica un mes o un trimestre como provisional y luego lo corrige, y el de hace un año
+    también. El IPC no: su margen es otro."""
+    return (
+        dicho.periodo is not None
+        and dicho.unidad == "porcentaje"
+        and dicho.operador == "igual"
+        and not _de_precios(serie)
+        and abs(real - dicho.valor) <= MARGEN_REVISADO
+    )
+
+
+def _signo(frase: str) -> int:
+    """-1 si la cifra es una bajada. Manda el verbo más cercano que va antes de ella."""
+    t = sin_contexto(normalizar(frase).lower())
+    encontradas = cifras(t)
+    if len(encontradas) == 1:
+        antes, detras = t[: encontradas[0].start()], t[encontradas[0].end() :]
+        if not re.match(r" ?(?:%|por ciento) menos\b", detras):
+            for v in reversed(list(re.finditer(VERBOS, antes))):
+                if re.match(BAJA, antes[v.start() :]):
+                    return -1
+                if re.match(SUBE, antes[v.start() :]):
+                    return 1
+    return -1 if re.search(BAJA, t) else 1
 
 
 def _cuadra(dicho: Dicho, c: Cambio, signo: int) -> bool:
@@ -1077,6 +1163,8 @@ def _comparar_cambio(dicho: Dicho, serie: Serie, ine: INE, signo: int, no) -> Re
         faltan = 0 if dicho.anio else date.today().year - int(c.fin[:4])
         if c.cuenta == "suma" and alto < dicho.valor <= alto + c.valor_fin * faltan + m:
             return no("falta contar el año en curso", dato=dato, cambio=c, incompleto=True)
+    if not ok and c.cuenta == "variacion" and _puede_ser_revision(dicho, serie, c.alto * signo):
+        return no("puede ser una revisión", dato=dato, cambio=c, revisado=True)
     if not ok and c.cuenta == "variacion" and dicho.anio is None and _de_precios(serie):
         # Una media anual acaba el año pasado y la frase habla de hoy: los precios han seguido.
         if int(c.fin[:4]) < date.today().year:

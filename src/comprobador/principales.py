@@ -13,6 +13,7 @@ from .series import Dicho, Serie
 IPC = ("IPC", "Índice de Precios de Consumo (IPC)")
 EPA = ("EPA", "Encuesta de Población Activa (EPA)")
 # Patrón, código, nombre, operación, tabla, su número y unidad.
+_EJECUCIONES = ("EH", "Estadística sobre Ejecuciones Hipotecarias")
 CONCRETAS = [
     (
         r"aliment|comida|la compra (?:ha|sub|cuesta)|cesta de la compra",
@@ -169,7 +170,81 @@ CONCRETAS = [
         "Hipotecas",
     ),
     (
-        r"\bturistas\b(?! (?:nacional|español|residentes))",
+        r"(?:comercio|ventas|comercios) (?:minorista|al por menor)|\bminoristas\b",
+        "ICM3821",
+        "Ventas del comercio minorista, sin contar la subida de precios. Índice.",
+        ("ICM", "Índices de Comercio al por Menor"),
+        "Índices por actividad",
+        75807,
+        "Índice",
+    ),
+    (
+        r"(?:\bembarg|\bejecuci).*\bhabitual",
+        "EH1296",
+        "Viviendas habituales de particulares. Número.",
+        _EJECUCIONES,
+        "Viviendas habituales de personas físicas con ejecución hipotecaria. Total nacional",
+        24468,
+        "Vivienda",
+    ),
+    (
+        r"^(?!.*(?:viviend|\bpisos?\b|\bcasas?\b)).*ejecuci\w+ hipotec",
+        "EH99",
+        "Pisos, locales, solares y demás fincas. Número.",
+        _EJECUCIONES,
+        "Ejecuciones hipotecarias iniciadas e inscritas en los registros de la propiedad",
+        76198,
+        "Finca",
+    ),
+    (
+        r"^(?!.*habitual).*(?:\bembarg\w+ .*(?:viviend|\bpisos?\b|\bcasas?\b)|ejecuci\w+ hipotec)",
+        "EH219",
+        "Viviendas, habituales o no. Número.",
+        _EJECUCIONES,
+        "Viviendas con ejecución hipotecaria iniciada según estado de la vivienda",
+        76199,
+        "Vivienda",
+    ),
+    (
+        r"^(?!.*habitual).*ejecuci\w+ hipotec",
+        "EH1296",
+        "Viviendas habituales de particulares. Número.",
+        _EJECUCIONES,
+        "Viviendas habituales de personas físicas con ejecución hipotecaria. Total nacional",
+        24468,
+        "Vivienda",
+    ),
+    (
+        r"^(?!.*(?:residentes|extranjer|nacional|apartament|camping|rural|albergue)).*"
+        r"(?:\bpernoctaciones|\bnoches de hotel)",
+        "EOT25",
+        "Nacional. Pernoctaciones. Total categorías. Total.",
+        ("EOH", "Encuesta de Ocupación Hotelera"),
+        "Viajeros y pernoctaciones por categorías",
+        2009,
+        "Pernoctaciones",
+    ),
+    (
+        r"(?:\bcrea|\bconstitu|\bnuevas).*(?:\bempresas|\bsociedades)",
+        "SM21483",
+        "Sociedades Constituídas. Número de Sociedades. Total Nacional. Mercantiles.",
+        ("SM", "Estadística de Sociedades Mercantiles"),
+        "Sociedades constituidas, clasificadas por Comunidades, Ciudades Autónomas y Provincias, "
+        "forma jurídica número y capital",
+        6295,
+        "Empresas",
+    ),
+    (
+        r"^(?=.*\bturistas\b)(?=.*\bgast)(?!.*(?:\bmedio|diari|al día|cada|estancia))",
+        "FREG647",
+        "Turista. Gasto total. Total Nacional.",
+        ("EG", "Encuesta de Gasto Turístico"),
+        "Gasto de los turistas internacionales según país de residencia",
+        75715,
+        "Euros",
+    ),
+    (
+        r"^(?!.*\bgast).*\bturistas\b(?! (?:nacional|español|residentes))",
         "FREG651",
         "Turistas extranjeros. Turista. Total Nacional.",
         ("FR", "Estadística de Movimientos Turísticos en Fronteras (FRONTUR)"),
@@ -292,6 +367,9 @@ def sueltas(frase: str, dicho: Dicho) -> list[Serie]:
 REPETIDAS = {codigo for fila in SUELTAS for codigo in fila[1][1:]} | {
     "FREG286",
     "FREG337",
+    "FREG567",
+    "FREG405",
+    "FREG375",
     "ETDP3653",
     "ETDP3337",
 }

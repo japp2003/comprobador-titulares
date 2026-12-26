@@ -55,7 +55,8 @@ from .extraer import (
 from .modelos import Veredicto
 from .nombres import describir, nombre_claro
 from .organismos import FUERA, de_otro
-from .partir import fiables, partir
+from .partir import RECORD as RECORD_FINAL
+from .partir import con_la_fecha, fiables, mismo_dato, partir
 from .principales import REPETIDAS, principales, sueltas
 from .series import (
     INE,
@@ -343,13 +344,15 @@ class Agente:
         return None
 
     def _partir(self, e: Estado) -> Estado:
-        partes = self.partidor(e["frase"])
-        if fiables(e["frase"], partes):
+        partes = mismo_dato(e["frase"])
+        sin_record = bool(partes) and bool(re.search(RECORD_FINAL, e["frase"], re.I))
+        if partes or fiables(e["frase"], partes := self.partidor(e["frase"])):
             return {
                 "respuesta": Respuesta(
                     tipo="partes",
-                    texto=f"Tu frase lleva {len(partes)} cifras. ¿Cuál compruebo?",
-                    opciones=partes,
+                    texto=f"Tu frase lleva {len(partes)} cifras. ¿Cuál compruebo?"
+                    + (" El récord no lo compruebo." if sin_record else ""),
+                    opciones=con_la_fecha(e["frase"], partes),
                 ),
                 "pasos": ["Separo la frase en afirmaciones de una cifra."],
             }
@@ -367,9 +370,13 @@ class Agente:
         """Junta tablas y cifras concretas. La segunda vez cruza las consultas."""
         frase, tecnica, dicho = e["frase"], e["tecnica"], e["dicho"]
         pasos = []
-        if e["busquedas"] and (calculable := como_cambio(dicho, frase)):
-            dicho = calculable
-            pasos = ["No hay una serie con esa variación: busco la cantidad para calcularla."]
+        if calculable := como_cambio(dicho, frase):
+            if e["busquedas"]:
+                dicho = calculable
+                pasos = ["No hay una serie con esa variación: busco la cantidad para calcularla."]
+            elif _citadas(frase, calculable):
+                dicho = calculable
+                pasos = ["Es una cifra muy citada: calculo su variación con la cantidad."]
         para_tablas, para_cifras = (frase, tecnica) if e["busquedas"] == 0 else (tecnica, frase)
         tablas = buscar_tablas(para_tablas, self.buscador)
         # Las palabras técnicas ayudan a reconocer las partes del nombre de una serie.
@@ -398,7 +405,8 @@ class Agente:
         faltan = [i for i, s in enumerate(e["series"], 1) if s.codigo in fijas and i not in numeros]
         if faltan:
             numeros = [*numeros[: MAX_OPCIONES - len(faltan)], *faltan]
-        if not numeros:
+        citadas = [s for s in _citadas(e["frase"], e["dicho"]) if s in e["series"]]
+        if not numeros and not (citadas and e["dicho"].periodo):
             return {
                 "elegidas": [],
                 "descartadas": [s.codigo for s in e["series"]],
@@ -406,10 +414,10 @@ class Agente:
             }
         elegidas = [e["series"][n - 1] for n in numeros]
         anadidas = []
-        if citadas := _citadas(e["frase"], e["dicho"]):
+        if citadas:
             # Si el modelo se deja la más citada, se añade y pasa por el mismo filtro de parecido.
             codigos = {s.codigo for s in elegidas}
-            faltan = [s for s in citadas if s in e["series"] and s.codigo not in codigos]
+            faltan = [s for s in citadas if s.codigo not in codigos]
             elegidas = [*elegidas[: MAX_OPCIONES - len(faltan)], *faltan]
             anadidas = [s.codigo for s in faltan]
         return {
@@ -423,7 +431,9 @@ class Agente:
         opciones, vistos, descartes = [], set(), []
         for serie in e["elegidas"]:
             r = comparar(e["frase"], e["dicho"], serie, self.ine)
-            if r.se_cumple is None and not (r.otra_magnitud or r.incompleto or r.hace_poco):
+            if r.se_cumple is None and not (
+                r.otra_magnitud or r.incompleto or r.hace_poco or r.revisado
+            ):
                 descartes.append((serie.codigo, r.motivo))
             elif (r.dato.valor, r.dato.periodo) not in vistos:
                 vistos.add((r.dato.valor, r.dato.periodo))
@@ -436,6 +446,11 @@ class Agente:
         puntuadas = [
             (1.0 if r.serie.codigo in fijas else self.medidor(frase, r.serie), r) for r in opciones
         ]
+        if e["dicho"].periodo:
+            # Con los datos de un mes el filtro quita también las buenas. Se ofrecen, sin subirlas.
+            puntuadas = [
+                (max(p, UMBRAL) if r.serie.codigo in citadas else p, r) for p, r in puntuadas
+            ]
         descartes += [(r.serie.codigo, "mide otra cosa") for p, r in puntuadas if p < UMBRAL]
         # La que más se parece, la primera. No se mira si la cifra cuadra.
         puntuadas.sort(key=lambda x: -x[0])

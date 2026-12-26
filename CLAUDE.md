@@ -51,9 +51,10 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `datos/frases_reales.jsonl`, `frases_reales_2.jsonl`, `scripts/evaluar_reales.py` | 41 frases del 29N y un titular; 33 de Newtral. Con su verificación enlazada; ya usadas |
 | `datos/frases_reales_3.jsonl` | 36 frases: 17 titulares, 16 de políticos y 3 virales. Ya usadas (2026-12-23) |
 | `datos/frases_reales_4.jsonl` | 24 titulares con meses o trimestres. Ya usados (2026-12-24) |
+| `datos/frases_reales_5.jsonl` | 23 titulares, 19 del INE y 4 de otros organismos. Ya usados (2026-12-26) |
 | `datos/busqueda.jsonl` | 45 frases con su tabla: 22 de ajuste y 23 reservadas para la medida final |
 | `scripts/crear_catalogo.py`, `evaluar_busqueda.py` | Rehace el catálogo; mide el buscador |
-| `src/comprobador/principales.py` | Las 8 series más citadas, a mano, para comparar dos fechas |
+| `src/comprobador/principales.py` | Las series más citadas, a mano: fechas, meses y trimestres |
 | `src/comprobador/organismos.py` | Lista a mano de lo que no publica el INE y quién lo publica |
 | `src/comprobador/letras.py` | "Tres millones y medio" -> "3,5 millones", por código |
 | `src/comprobador/partir.py` | El LLM separa las frases con varias cifras; el código comprueba que no cambien |
@@ -133,11 +134,22 @@ python -m comprobador E03 E21
 31. **Si el buscador no encuentra serie, el resultado es «no comprobable»**, nunca el veredicto de la regla fija.
 32. **El coeficiente de variación no se ofrece nunca** (es el error de la encuesta); la variación mensual, solo si la frase la dice.
 
+33. **Una cantidad y su cambio se separan por código** (`mismo_dato`): quita una cifra cada vez y no añade palabras.
+34. **Medio punto de diferencia en un mes o trimestre puede ser una revisión del INE** (`MARGEN_REVISADO`): no se juzga. En
+   precios no se aplica: el IPC tiene su propio margen.
+35. **El signo lo da el verbo más cercano antes de la cifra** (`_signo`), sin contar lo que va detrás de «tras» o «pese a».
+36. **Con mes o trimestre, la serie de `principales.py` se ofrece siempre**, aunque el modelo la puntúe bajo. Decide la persona.
+37. **Semana Santa o «en un mes» no se juzgan:** el INE no publica ese plazo.
+
 ## Pendiente antes de seguir
 
+- [ ] Quinta medida (2026-12-26), 19 titulares del INE: 6 bien, 3 a medias, 5 callados y 5 mal; en los 4 de otros organismos se
+      calla. Arreglos hechos después, sin medir con frases nuevas. Falta: al separar una frase, el LLM pierde el
+      sujeto («el tipo supera el 3 %») y se busca otra cosa. **Toca medir con frases de políticos, no de prensa.**
+
 - [ ] Cuarta medida (2026-12-24), 24 titulares con meses o trimestres: 5 bien, 1 a medias, 11 callados y 7 mal. Arreglos
-      hechos después, sin medir con frases nuevas. Falta: dos cifras del mismo dato («41.626 hipotecas, un 19,6 % menos»),
-      comercio minorista (el INE da cuatro versiones) y ejecuciones hipotecarias.
+      hechos después, sin medir con frases nuevas. Los tres fallos que quedaban (dos cifras del mismo
+      dato, comercio minorista y ejecuciones hipotecarias) están hechos el 2026-12-26.
 - [ ] iCloud retiró del disco archivos del proyecto el 2026-12-24 y todo se paró. El autor debe sacar la carpeta del Escritorio.
 
 - [ ] Tercera medida (2026-12-23): resuelve 3 de las 24 que tiene el INE y se calla en 10 de 12 de las demás. Arreglos hechos

@@ -22,6 +22,7 @@ from .series import (
     RELLENO,
     Dicho,
     Serie,
+    es_de_otro_alojamiento,
     es_de_otro_origen,
     es_de_otro_sexo,
     limpiar,
@@ -211,6 +212,7 @@ def series_posibles(
         and not es_de_otro_origen(frase, s)
         and not es_de_otro_sexo(frase, s)
         and not no_es_el_cambio(frase, s)
+        and not es_de_otro_alojamiento(frase, s)
     ]
     return solo_ventas(frase, series)[:k]
 
