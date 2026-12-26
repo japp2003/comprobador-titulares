@@ -162,9 +162,55 @@ Los nombres del INE ("Urbano por metro. Viajeros transportados") se aclaran con 
   denunciados, los delitos con condena. Ahí hay que pulsar "Ninguna".
 - Las frases las escribió un LLM (Claude) y son pocas.
 
+### Séptima medida: frases de políticos, con su fecha
+
+La que más importa, porque es para lo que está pensado. 31 frases nuevas de 2023 a 2026 (`datos/frases_reales_7.jsonl`): 12 del
+PSOE, 10 del PP, 5 de Vox y 4 de Sumar. Cada una se juzga con los datos publicados el día en que se dijo. 23 se pueden mirar
+con un dato del INE; las otras 8 son de otro organismo o comparan países o series. Una sola pasada, con el código y las
+referencias fijados antes.
+
+| Resultado | Con dato del INE (23) | Las demás (8) |
+|---|---|---|
+| Bien | 9 | — |
+| A medias: una parte bien y otra no | 2 | — |
+| Se calla o pide algo que no lleva a la respuesta | 8 | 7 |
+| Serie, cuenta o veredicto equivocado | 4 | 1 |
+
+- **Resuelve del todo 9 de 23** (IC 95 %: 22 % a 59 %). En la sexta fueron 3 de 21, pero son otras frases y pocas: no prueba que
+  haya mejorado tanto.
+- **La fecha hace falta:** con los datos de hoy, cinco de esas nueve saldrían falsas sin serlo. Por ejemplo, «la inflación está
+  en el 2 %», dicha en julio de 2023 (1,9 % entonces, 4 % ahora).
+- **Un «falso» sin preguntar:** «más de un millón de familias con todos sus miembros en paro» se juzgó con la tasa de paro.
+- **Otros fallos:** la temporalidad (dos frases) no encuentra su serie y propone el tiempo parcial o la tasa de paro; los
+  indefinidos salen con otra serie; «el último trimestre» se lee como el cuarto; y el alquiler se juzga con el IPC al separar la frase.
+- **Un fallo de juzgar con fecha:** elige series del INE que empezaron en 2026 y, si la frase es anterior, se calla en vez de usar
+  la versión antigua.
+
+**Límites:** las frases las eligió y revisó Claude; 14 son citas literales y el resto, lo que cuenta la prensa, el partido o el
+verificador. «Bien» supone que la persona pulsa la serie correcta entre las propuestas. En tres frases la referencia se apuntó sin
+la cifra exacta del INE (hogares en paro, emigraciones y parados jóvenes).
+
+Corregido **después de medir**, sin medir con frases nuevas. Al repetir esas mismas frases:
+
+| Frase | Antes | Ahora |
+|---|---|---|
+| Familias con todos en paro | falso, con la tasa de paro | no la juzga: el INE da ese dato repartido en varias series |
+| Temporalidad (dos frases) | tiempo parcial o tasa de paro | ofrece la de todos los asalariados y la del sector privado |
+| Asalariados indefinidos | otras series | la buena, la primera |
+| «En el último trimestre» | el cuarto | el último publicado ese día |
+| 22,5 millones de ocupados, en febrero de 2026 | se calla | usa la serie antigua |
+| Alquiler, al separar la frase | lo juzga con el IPC | dice que el INE solo mide los contratos en vigor |
+
+En la temporalidad del 16 % aún sale primero el tiempo parcial, y con la serie buena da «falso» por una décima: el INE da hoy
+un 16,6 % y entonces era un 16,5 %. Siguen sin resolverse «uno de cada cuatro» y «por debajo del 10 % por primera vez en 17 años».
+
+```bash
+python scripts/evaluar_reales.py frases_reales_7 --con-fecha
+```
+
 ### Sexta medida: frases de políticos
 
-La que más importa, porque es para lo que está pensado. 35 frases nuevas (`datos/frases_reales_6.jsonl`): 13 del PSOE, 12 del
+35 frases nuevas (`datos/frases_reales_6.jsonl`): 13 del PSOE, 12 del
 PP, 6 de Vox, 3 de Sumar y 1 de Frente Amplio. 21 se pueden mirar con un dato del INE; las otras 14 son de otro organismo o comparan
 países o series. Una sola pasada, con el código y las referencias fijados antes. Las eligió y revisó Claude; 18 son citas
 literales y el resto, lo que cuenta el periodista o el verificador.
@@ -188,8 +234,26 @@ avisan de que depende del trimestre que se tome; y la electricidad y el paro de 
 resolverse las frases con tres cifras y «del 26 % al 20 %» sin años.
 
 ```bash
-python scripts/evaluar_reales.py frases_reales_6
+python scripts/evaluar_reales.py frases_reales_6              # con los datos de hoy
+python scripts/evaluar_reales.py frases_reales_6 --con-fecha  # con los de cuando se dijo
 ```
+
+#### Con los datos del día en que se dijo
+
+En la página se puede poner cuándo se dijo la frase. Entonces solo se usa lo que el INE ya había publicado ese día, según
+[su propio calendario](https://servicios.ine.es/wstempus/js/ES/PUBLICACIONES_OPERACION/EPA) (`fechas.py`). Al repetir las 21
+frases con su fecha cambian cinco resultados:
+
+| Frase | Con los datos de hoy | Con los de entonces |
+|---|---|---|
+| Los precios, «en torno a un 23 %» desde 2018 | falso (27,2 %) | correcto (23,2 %) |
+| La cesta de la compra, un 40 % desde 2018 | no la juzga | correcto |
+| El paro juvenil, 11 puntos menos desde 2018 | no la juzga | correcto (11,8) |
+| 2,5 millones de empleos desde la reforma laboral | no la juzga | falso (1,8) |
+| La tasa de paro, un 40 % menos desde 2018 | no la juzga | falso (28 %) |
+
+**No es una medida nueva:** son frases ya usadas, y la serie la sigue eligiendo la persona. Las cifras corregidas después
+salen corregidas, porque la API del INE no guarda las anteriores. En los datos anuales de Eurostat, el día es aproximado.
 
 ### Quinta medida: más titulares con meses y trimestres
 
@@ -371,7 +435,7 @@ frases reales nuevas**.
 - Con las migraciones ofrece las dos cifras, llegadas y saldo (llegadas menos salidas), y avisa de que las llegadas
   no descuentan a quienes se fueron e incluyen a los españoles que vuelven. Las llegadas de 2020 y antes salen de otra estadística del INE.
 - Si falta el año en curso y eso puede cambiar el resultado, enseña la cuenta, pero no juzga.
-- **Usa los datos de hoy, no los de la fecha de la frase.** «Medio millón de empleos en el último año» puede ser
+- **Usaba los datos de hoy, no los de la fecha de la frase** (ya se puede poner la fecha). «Medio millón de empleos en el último año» puede ser
   cierto cuando se dijo y no ahora, o al revés.
 
 ### Meses y trimestres
@@ -485,7 +549,8 @@ carpeta pide permiso para arrancarlo. En otro asistente, con la ruta completa al
 - "Inmigrantes" puede ser por nacionalidad o por país de nacimiento: prueba las dos y dice cuál.
 - Las cifras de personas admiten entre un 2 % y un 10 %, según lo redondas que sean. Es una decisión.
 - No tiene las entradas irregulares, que publica Interior.
-- No juzga con los datos que había cuando se dijo la frase, sino con los de hoy.
+- Si no se pone la fecha de la frase, juzga con los datos de hoy. Con fecha (desde 2011) usa lo publicado hasta ese día, pero
+  con las correcciones posteriores.
 - Con las tablas del INE solo juzga frases con una única cifra. Los datos se leen en el momento, así que
   necesita internet y el resultado puede cambiar si el INE los revisa.
 - Los titulares son **inventados**, más limpios que los reales. Los resultados serán optimistas.

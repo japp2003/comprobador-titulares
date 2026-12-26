@@ -182,6 +182,8 @@ LUGARES = (
     r"|murcia|navarra|país vasco|euskadi|rioja|valencia|barcelona|sevilla|málaga|zaragoza|bilbao"
 )
 DETALLES = {
+    "los hogares con parados": r"\b(?:familias?|hogar(?:es)?)\b.*(?:\bparo\b|\bparad|desemple)"
+    r"|(?:\bparo\b|\bparad|desemple).*\b(?:familias?|hogar(?:es)?)\b",
     "una tendencia o un récord": r"\blleva\b|consecutiv|encaden|récord|históric[oa]s?\b|nunca",
     "entradas irregulares, que publica Interior y todavía no tengo": r"irregular|pateras?\b|cayuco"
     r"|\bceuta\b|\bmelilla\b|frontera|ilegal",
@@ -233,6 +235,8 @@ _PERSONAS = (
     r"|fin de mes|hijos|gasta|trabaj|ocupad|empleo|en contra|a favor|nacionalidad española"
 )
 OTRA_COSA = {
+    # Un hogar con todos en paro no es un parado ni una tasa.
+    "paro": r"\bfamilias?\b|\bhogar(?:es)?\b",
     "pib": r"(?:%|por ciento) del (?:pib|producto)|\bgast[aeo]|deuda|déficit|presión fiscal"
     r"|economía (?:digital|sumergida|social|circular|verde|azul|colaborativa)",
     "inflacion": r"\bsus (?:precios|tarifas)"
@@ -342,6 +346,8 @@ def quitar_inventos(ficha: Ficha, texto: str) -> FichaRevisada:
         medida = "tasa"
     elif re.search(r"parad[oa]s\b|desemplead|personas", t):
         medida = "personas"
+    elif not re.search(r"%|por ciento|puntos", t) and any(x > 2100 for x in numeros):
+        medida = "personas"  # "un millón en paro": ninguna tasa llega tan lejos
     tema = _tema(ficha.indicador, t)
     if _mide_otra_cosa(tema, t):
         tema = "otro"

@@ -345,7 +345,60 @@ NO_ES_PRECIO = (
 # Datos sueltos que el buscador no encuentra con las palabras de la calle, o solo en versión anual.
 _EPA_ORIGEN = "Tasas de paro por nacionalidad, sexo y comunidad autónoma"
 _PARO = "Tasa de paro de la población. Ambos sexos. Total Nacional."
+_CONTRATOS = "Asalariados por sexo y tipo de contrato o relación laboral"
+_TODOS = (
+    r"^(?!.*(?:mujer|hombre|jóvenes|juvenil|menores|extranjer|inmigra|públic|administraci|firmad))"
+)
+_TEMPORAL = r".*(?:\btemporalidad\b|(?:contratos?|empleos?|trabajador\w*|asalariad\w*) temporal)"
+_INDEFINIDO = r".*\bindefinid[oa]s?\b"
 SUELTAS = [
+    # La temporalidad se cita con todos los asalariados o solo con los del sector privado, y son
+    # cifras distintas: se ofrecen las dos.
+    (
+        rf"{_TODOS}(?!.*privad){_TEMPORAL}",
+        ("EPA416256", "EPA641595", "EPA450652", "EPA665811"),
+        "Asalariados. Total Nacional. Ambos sexos. Temporal: Total. Porcentaje.",
+        EPA,
+        _CONTRATOS,
+        65194,
+        "Porcentaje",
+    ),
+    (
+        rf"{_TODOS}{_TEMPORAL}",
+        ("EPA416340", "EPA666457"),
+        "Asalariado sector privado. Total Nacional. Ambos sexos. Temporal: Total. Porcentaje.",
+        EPA,
+        "Asalariados del sector privado por sexo y tipo de contrato o relación laboral",
+        65195,
+        "Porcentaje",
+    ),
+    (
+        rf"{_TODOS}(?!.*privad){_TEMPORAL}",
+        ("EPA416255", "EPA450651", "EPA400159", "EPA716353"),
+        "Asalariados. Total Nacional. Ambos sexos. Temporal: Total. Valor absoluto.",
+        EPA,
+        _CONTRATOS,
+        65194,
+        "Personas",
+    ),
+    (
+        rf"{_TODOS}(?!.*privad){_INDEFINIDO}",
+        ("EPA416249", "EPA450649", "EPA400155", "EPA716352"),
+        "Asalariados. Total Nacional. Ambos sexos. De duración indefinida: Total. Valor absoluto.",
+        EPA,
+        _CONTRATOS,
+        65194,
+        "Personas",
+    ),
+    (
+        rf"{_TODOS}(?!.*privad){_INDEFINIDO}",
+        ("EPA416250", "EPA641589", "EPA450650"),
+        "Asalariados. Total Nacional. Ambos sexos. De duración indefinida: Total. Porcentaje.",
+        EPA,
+        _CONTRATOS,
+        65194,
+        "Porcentaje",
+    ),
     (
         r"(?=.*(?:\bparo\b|parad|desemple))(?=.*\bespañoles\b)",
         ("EPA453102", "EPA668192"),

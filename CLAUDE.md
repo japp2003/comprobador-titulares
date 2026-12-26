@@ -38,6 +38,7 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `src/comprobador/web.py`, `chat.html` | FastAPI y página: `python -m comprobador.web` |
 | `src/comprobador/servidor_mcp.py` | 4 herramientas MCP por stdio: `python -m comprobador.servidor_mcp`. Sin `print()` |
 | `.mcp.json` | Conecta el servidor a Claude Code. Usa `.venv/bin/python` |
+| `src/comprobador/fechas.py` | Deja solo los datos publicados el día en que se dijo la frase |
 | `src/comprobador/arranque.py` | Datos y agente que comparten la página y el servidor MCP |
 | `src/comprobador/eurostat.py` | Instantánea local y descarga de la API |
 | `src/comprobador/ine.py`, `datos/ine.json` | Economía, población y migraciones de España, desde 2002 |
@@ -53,6 +54,7 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `datos/frases_reales_4.jsonl` | 24 titulares con meses o trimestres. Ya usados (2026-12-24) |
 | `datos/frases_reales_5.jsonl` | 23 titulares, 19 del INE y 4 de otros organismos. Ya usados (2026-12-26) |
 | `datos/frases_reales_6.jsonl` | 35 frases de políticos: 21 con dato del INE y 14 sin él. Ya usadas (2026-12-26) |
+| `datos/frases_reales_7.jsonl` | 31 frases de políticos con su fecha: 23 con dato del INE y 8 sin él. Ya usadas (2026-12-26) |
 | `datos/busqueda.jsonl` | 45 frases con su tabla: 22 de ajuste y 23 reservadas para la medida final |
 | `scripts/crear_catalogo.py`, `evaluar_busqueda.py` | Rehace el catálogo; mide el buscador |
 | `src/comprobador/principales.py` | Las series más citadas, a mano: fechas, meses y trimestres |
@@ -126,8 +128,8 @@ python -m comprobador E03 E21
    hipotecaria. Lo que va detrás de «tras» o «pese a» es contexto y no cuenta.
 26. **Una décima en el IPC de un mes no es «falso»** (`MARGEN_ADELANTO`): el INE publica un adelanto y luego lo corrige.
 27. **Comparar dos grupos no se juzga** («ellas ganan un 16 % menos»): un solo dato no lo mide.
-28. **Juzga con los datos de hoy**, no con los de la fecha de la frase. En precios, si se cumplía hace uno o dos meses, no
-   juzga (`hace_poco`). Lo demás está sin resolver y dicho en el README.
+28. **Sin fecha, juzga con los datos de hoy.** En precios, si se cumplía hace uno o dos meses, no juzga (`hace_poco`). Con la
+   fecha de la frase, ver la 41.
 29. **Sin lugar en la frase, solo series nacionales** (`es_de_otro_lugar`), y las peticiones al INE se repiten una vez.
 
 30. **Meses y trimestres** (`Dicho.periodo`, `Dicho.tramo`): los meses se suman y los trimestres se restan. Sin año, pregunta.
@@ -147,12 +149,25 @@ python -m comprobador E03 E21
    podrían ser puntos (`_ambiguo`).
 39. **Si solo se cumple partiendo de otro trimestre, no es falso** (`dudoso`): «desde 2022» puede ser desde el cierre de 2021.
 40. **El alquiler no se juzga con el IPC:** mide los contratos en vigor y los políticos hablan de los pisos que se anuncian.
+41. **La fecha de la frase la pone la persona, no el LLM** (`fechas.py`). `INEEnFecha` quita lo publicado después, según el
+   calendario del INE, y las cuentas no cambian. Las cifras corregidas luego salen corregidas. Eurostat: día aproximado a mano.
+
+42. **Los hogares con todos en paro no se juzgan:** el INE los reparte en varias series y la tasa de paro es otra cosa.
+43. **«En el último trimestre» es el último publicado** (`con_trimestre`), no el cuarto. «El último trimestre del año», sí.
+44. **De la temporalidad se ofrecen dos series**, todos los asalariados y sector privado: los políticos citan las dos (`SUELTAS`).
+45. **Si a una serie le falta el dato, se prueban sus versiones** (`con_versiones`): el INE abrió en 2026 series que ya existían. Solo
+   si falta el dato, nunca porque no cuadre.
 
 ## Pendiente antes de seguir
 
+- [ ] Séptima medida (2026-12-26), 31 frases de políticos con su fecha: de las 23 con dato del INE, 9 bien, 2 a medias, 8 calladas y 4
+      mal; en las otras 8 se calla en 7. Con los datos de hoy, 5 de las 9 saldrían falsas. Arreglos hechos después, sin medir con frases nuevas (decisiones
+      42-45). Falta: «uno de cada cuatro»; «por debajo del 10 % por primera vez en 17 años» pregunta de qué año a qué año; dos cifras
+      del mismo dato («24.000 € hace ocho años, hoy 30.000 €»); y la temporalidad del 16 %, falsa por una décima que corrigió el INE.
+
 - [ ] Sexta medida (2026-12-26), 35 frases de políticos: de las 21 con dato del INE, 3 bien, 2 a medias, 10 calladas y 6 mal; en las
       otras 14 se calla en 13. Arreglos hechos después, sin medir con frases nuevas. Falta: separar tres cifras en una frase,
-      «del 26 % al 20 %» sin años y juzgar con los datos de la fecha en que se dijo.
+      «del 26 % al 20 %» sin años. Juzgar con la fecha está hecho y medido en la séptima.
 
 - [ ] Quinta medida (2026-12-26), 19 titulares del INE: 6 bien, 3 a medias, 5 callados y 5 mal; en los 4 de otros organismos se
       calla. Arreglos hechos después, sin medir con frases nuevas. Falta: al separar una frase, el LLM pierde el

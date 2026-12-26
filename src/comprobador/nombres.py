@@ -28,6 +28,8 @@ GLOSARIO = [
     (r"trabajador por cuenta propia", "autónomos"),
     (r"asalariado sector público", "en el sector público"),
     (r"asalariado sector privado", "en el sector privado"),
+    (r"temporal: total", "con contrato temporal"),
+    (r"de duración indefinida: total", "con contrato indefinido"),
     (r"con contrato o relación laboral temporal", "con contrato temporal"),
     (r"jornada a tiempo parcial", "a tiempo parcial"),
     (r"jornada a tiempo completo", "a tiempo completo"),

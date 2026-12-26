@@ -1,6 +1,7 @@
 """Acceso a Eurostat: instantánea local (reproducible) y API en vivo."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 
@@ -65,6 +66,12 @@ class Instantanea:
     @classmethod
     def cargar(cls, *rutas: Path) -> "Instantanea":
         return cls([s for r in rutas for s in json.loads(r.read_text(encoding="utf-8"))["series"]])
+
+    def filtrar(self, vale: Callable[[tuple[str, str, str, str]], bool]) -> "Instantanea":
+        """Otra copia solo con las claves (indicador, país, variación, fecha) que valen."""
+        copia = Instantanea([])
+        copia._valores = {k: v for k, v in self._valores.items() if vale(k)}
+        return copia
 
     def ultimo(self, indicador: Indicador, geo: str) -> Punto:
         """El periodo más reciente con dato."""

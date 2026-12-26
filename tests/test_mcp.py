@@ -52,7 +52,7 @@ class AgenteFalso:
         self.respuesta, self.fallo, self.confirmado = respuesta, fallo, None
         self.conceptos, self.buscador = self, SinTablas()
 
-    def responder(self, mensajes):
+    def responder(self, mensajes, fecha=None):
         if self.fallo:
             raise self.fallo
         return self.respuesta

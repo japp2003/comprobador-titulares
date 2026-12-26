@@ -25,6 +25,7 @@ h1 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -.01em; margin: 0; c
 #hilo > .usuario { width: fit-content; max-width: min(85%, 620px); margin-right: max(0px, calc((100% - 760px) / 2)); }
 .m { padding: 12px 16px; border-radius: 14px; overflow-wrap: anywhere; }
 .usuario { background: var(--marca); color: var(--sobre-marca); border-bottom-right-radius: 4px; }
+.usuario .fecha { font-size: .8125rem; opacity: .85; }
 .chat { background: var(--panel); border: 1px solid var(--borde); }
 .m p { margin: 6px 0; } .m p:first-child { margin-top: 0; } .m p:last-child { margin-bottom: 0; }
 .m .v { width: fit-content; font-weight: 700; padding: 3px 12px; border-radius: 8px; margin-bottom: 10px; }
@@ -42,7 +43,9 @@ button { cursor: pointer; }
 .opciones small { font-size: .8125rem; line-height: 1.4; color: var(--suave); }
 .opciones .ninguna { border-style: dashed; color: var(--suave); }
 .pasos { font-size: .875rem; color: var(--suave); margin-top: 12px; } .pasos summary { cursor: pointer; }
-form { display: flex; gap: 8px; padding: 12px 16px 16px; }
+form { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 16px; }
+.cuando { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .875rem; color: var(--suave); }
+.cuando input { flex: 0 0 auto; padding: 6px 10px; color: var(--texto); }
 input { flex: 1; min-width: 0; background: var(--panel); }
 input::placeholder { color: var(--suave); opacity: 1; }
 form button { background: var(--marca); color: var(--sobre-marca); border-color: transparent; font-weight: 600; }
@@ -69,12 +72,15 @@ migraciones.</p>
 <form id="f">
   <input id="t" aria-label="Frase" placeholder="Escribe una frase…" autocomplete="off" maxlength="500" required>
   <button>Comprobar</button>
+  <label class="cuando">¿Se dijo otro día? Uso los datos de entonces: <input id="dia" type="date" min="2011-01-01"></label>
 </form>
 <script>
 const hilo = document.getElementById("hilo"), entrada = document.getElementById("t");
 const boton = document.querySelector("form button");
 const nombres = { correcto: "Correcto", falso: "Falso", no_comprobable: "No comprobable" };
 let mensajes = [];
+const dia = document.getElementById("dia"), hoy = new Date();
+dia.max = new Date(hoy - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 function parrafo(caja, texto, clase = "") {
   const p = document.createElement("p");
@@ -154,9 +160,12 @@ document.getElementById("f").addEventListener("submit", async (e) => {
   const texto = entrada.value.trim();
   if (!texto) return;
   document.getElementById("inicio")?.remove();
-  parrafo(burbuja("usuario"), texto); entrada.value = "";
+  const suya = burbuja("usuario");
+  parrafo(suya, texto); entrada.value = "";
+  // La fecha se queda puesta para varias frases del mismo día: por eso se enseña en cada una.
+  if (dia.value) parrafo(suya, "Dicho el " + dia.value.split("-").reverse().map(Number).join("/"), "fecha");
   const envio = [...mensajes, { de: "usuario", texto }];
-  const d = await comprobar("/api/chat", { mensajes: envio });
+  const d = await comprobar("/api/chat", { mensajes: envio, fecha: dia.value || null });
   // Tras un veredicto empieza un titular nuevo; tras una pregunta, sigue el mismo.
   if (d) mensajes = d.tipo === "pregunta" ? [...envio, { de: "chat", texto: d.texto }] : [];
 });

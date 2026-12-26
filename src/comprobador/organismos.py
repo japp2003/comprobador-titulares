@@ -63,6 +63,12 @@ LISTA = [
         "lo que opina la gente",
         CIS,
     ),
+    (
+        r"^(?!.*(?:contratos|oferta|\bviven?\b|hogares|población|turístic|\bipc\b|constru))"
+        r"(?=.*(?:precio|%|por ciento|euros)).*\balquil(?:er|eres|ar)\b",
+        "el precio de los alquileres nuevos, solo el de los contratos en vigor",
+        VIVIENDA,
+    ),
     (r"deuda pública|deuda del estado", "la deuda pública", BANCO),
     (r"presión fiscal|recaudaci|recaudad", "la recaudación de impuestos", HACIENDA),
     (r"lista de espera|listas de espera", "las listas de espera", SANIDAD),

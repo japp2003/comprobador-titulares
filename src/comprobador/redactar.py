@@ -4,6 +4,7 @@ Son plantillas, no el LLM: así la respuesta no puede decir una cifra que no est
 """
 
 import re
+from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -52,6 +53,10 @@ def fecha(p: Punto, i: Indicador) -> str:
     if p.periodo[0] == "M":
         return f"en {MESES[n]} de {p.anio}"
     return f"en el {TRIMESTRES[n]} trimestre de {p.anio}"
+
+
+def dia(d: date) -> str:
+    return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
 
 
 def _variacion(v: Decimal, sube: str, baja: str) -> str:

@@ -50,6 +50,7 @@ MAX_SERIES = 3000
 # Años que puede tener el último dato para hablar de «ahora». La encuesta de salarios sale con casi
 # dos de retraso; con más de tres, la serie suele estar cerrada.
 ANTIGUEDAD = 3
+AL_DIA = 6  # meses de retraso que se admiten a un índice de precios para hablar de hoy
 UNIDADES = DATOS / "unidades_ine.json"
 # Partes que no dicen qué se mide.
 RELLENO = (
@@ -103,7 +104,10 @@ TOTAL = (
     r"\b(?:con|tienen?|quedan?|hay|son|suman?)(?: todavía| aún| ya| más de| unos| unas| casi)* *$"
 )
 EMPLEO = r"\b(?:cre|gener|perd|gan|destru)\w+ .*(?:empleo|puestos de trabajo|ocupad|trabajador)"
-NUEVOS = r"\bnuev[oa]s (?:ocupad|parad|emple|puestos|trabajador)"
+NUEVOS = (
+    r"\bnuev[oa]s (?:ocupad|parad|emple|puestos|trabajador)"
+    r"|\bse (?:fueron|van|han ido|quedaron en|han quedado en) (?:al )?paro\b"
+)
 # "Hasta mayo" o "en los cinco primeros meses": lo que va del año.
 HASTA = (
     rf"\bhasta (?:finales de |el mes de |el )?(?:{'|'.join(MESES)}|(?:primer|segundo|tercer) trim)"
@@ -290,6 +294,8 @@ def leer_cifra(frase: str) -> Dicho | None:
         r"|(?:%|por ciento) (?:más|menos)\b",
         t,
     )
+    if unidad == "porcentaje" and re.search(r"(?:\bal?|\bhasta)(?: el)? *$", delante):
+        cambio = None  # "ha caído al 15 %" dice dónde está, no cuánto ha caído
     if desde or hace:
         cambio = re.search(rf"{VERBOS}|(?:%|por ciento) (?:más|menos)\b", t)
         if cuenta == "variacion" and (unidad != "porcentaje" or not cambio):
@@ -430,6 +436,12 @@ ESPERA = 1  # segundos antes de repetir una petición fallida
 
 class INE:
     """Lee tablas y series de la API, con memoria para no repetir peticiones."""
+
+    fecha: date | None = None  # el día en que se dijo la frase, si se sabe: ver fechas.py
+
+    @property
+    def hoy(self) -> date:
+        return date.today()
 
     def __init__(self, cliente: httpx.Client | None = None):
         self.cliente = cliente or httpx.Client(timeout=12, follow_redirects=True)
@@ -1084,8 +1096,15 @@ def comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
     return primero
 
 
-def caducado(dato: Dato) -> bool:
-    return int(re.search(r"\d{4}", dato.periodo)[0]) < date.today().year - ANTIGUEDAD
+def caducado(dato: Dato, hoy: date) -> bool:
+    return int(re.search(r"\d{4}", dato.periodo)[0]) < hoy.year - ANTIGUEDAD
+
+
+def _meses_hasta(periodo: str, hoy: date) -> int:
+    """Los meses que han pasado desde que acabó un periodo como «2025», «2025-T3» o «2025-M08»."""
+    anio, _, p = periodo.partition("-")
+    mes = 12 if not p else int(p[1:]) * (3 if p[0] == "T" else 1)
+    return 12 * (hoy.year - int(anio)) + hoy.month - mes
 
 
 def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
@@ -1104,7 +1123,7 @@ def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
         dato = None
     if dato is None:
         return no("no hay un dato claro para ese periodo")
-    if dicho.anio is None and caducado(dato):
+    if dicho.anio is None and caducado(dato, ine.hoy):
         return no(f"su último dato es antiguo ({dato.periodo}) y la frase habla de ahora")
     if clase(dato.unidad, serie.nombre) != dicho.unidad:
         return no("usa otra unidad", dato=dato)
@@ -1178,7 +1197,7 @@ def _con_otro_trimestre(dicho: Dicho, serie: Serie, ine: INE, signo: int) -> lis
 
     «Desde 2022» no dice el trimestre. La cuenta normal compara el mismo de los dos años, pero otra
     persona puede partir de cualquiera de ese año o del último del anterior, y acabar en cualquiera
-    de los cuatro últimos, según cuándo lo dijo. No es falso: depende.
+    de los cuatro últimos, si no se sabe cuándo lo dijo. No es falso: depende.
     """
     if dicho.tramo or dicho.anio or not dicho.desde or dicho.cuenta == "suma":
         return []
@@ -1193,7 +1212,7 @@ def _con_otro_trimestre(dicho: Dicho, serie: Serie, ine: INE, signo: int) -> lis
     if not datos or not 19 <= datos[-1]["FK_Periodo"] <= 22:
         return []
     escala = _escala(serie, ine)
-    for ultimo, d in product(reversed(datos[-4:]), datos):
+    for ultimo, d in product(reversed(datos[-1 if ine.fecha else -4 :]), datos):
         final = Decimal(str(ultimo["Valor"]))
         ultimo_de_antes = (d["Anyo"], d["FK_Periodo"]) == (dicho.desde - 1, 22)
         a = Decimal(str(d["Valor"]))
@@ -1232,7 +1251,7 @@ def _comparar_cambio(dicho: Dicho, serie: Serie, ine: INE, signo: int, no) -> Re
         valor = c.alto if c.cuenta == "suma" else c.valor_fin - c.valor_inicio
         unidad = serie.unidad
     dato = Dato(valor=valor, periodo=c.fin, unidad=unidad)
-    if dicho.anio is None and caducado(dato):
+    if dicho.anio is None and caducado(dato, ine.hoy):
         return no(f"su último dato es antiguo ({dato.periodo}) y la frase habla de ahora")
     alto, m = max(c.bajo * signo, c.alto * signo), margen(dicho)
     ok = _cuadra(dicho, c, signo)
@@ -1240,7 +1259,7 @@ def _comparar_cambio(dicho: Dicho, serie: Serie, ine: INE, signo: int, no) -> Re
         if not serie.segura and alto > 0 and not Decimal("0.2") < dicho.valor / alto < 5:
             return no("tiene otro orden de magnitud", dato=dato, cambio=c, otra_magnitud=True)
         # Al total le falta el año en curso: puede que con él se llegue.
-        faltan = 0 if dicho.anio else date.today().year - int(c.fin[:4])
+        faltan = 0 if dicho.anio else ine.hoy.year - int(c.fin[:4])
         if c.cuenta == "suma" and alto < dicho.valor <= alto + c.valor_fin * faltan + m:
             return no("falta contar el año en curso", dato=dato, cambio=c, incompleto=True)
     if not ok and (otro := _con_otro_trimestre(dicho, serie, ine, signo)):
@@ -1248,11 +1267,11 @@ def _comparar_cambio(dicho: Dicho, serie: Serie, ine: INE, signo: int, no) -> Re
     if not ok and c.cuenta == "variacion" and _puede_ser_revision(dicho, serie, c.alto * signo):
         return no("puede ser una revisión", dato=dato, cambio=c, revisado=True)
     if not ok and c.cuenta == "variacion" and dicho.anio is None and _de_precios(serie):
-        # Una media anual acaba el año pasado y la frase habla de hoy: los precios han seguido.
-        if int(c.fin[:4]) < date.today().year:
+        # Una media anual se queda atrás y la frase habla de hoy: los precios han seguido.
+        if _meses_hasta(c.fin, ine.hoy) > AL_DIA:
             return no("no llega hasta hoy", dato=dato, cambio=c, incompleto=True)
-        # La frase pudo decirse hace un par de meses, con los datos de entonces.
-        for quitar in (1, 2):
+        # Sin fecha, la frase pudo decirse hace un par de meses, con los datos de entonces.
+        for quitar in () if ine.fecha else (1, 2):
             antes = leer_cambio(serie, dicho, ine, quitar)
             if antes and int(antes.fin[:4]) == int(c.fin[:4]) and _cuadra(dicho, antes, signo):
                 return no("se cumplía hace poco", dato=dato, cambio=c, hace_poco=antes.fin)

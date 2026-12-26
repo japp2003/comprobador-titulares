@@ -22,6 +22,7 @@ import operator
 import re
 import uuid
 from collections.abc import Callable
+from datetime import date
 from typing import Annotated, TypedDict
 
 import httpx
@@ -35,16 +36,18 @@ from .chat import (
     CON_TABLAS,
     Mensaje,
     Respuesta,
+    con_fecha,
     con_serie,
     con_tablas,
     juzgar,
     preparar,
 )
-from .conceptos import BuscadorConceptos, series_posibles, unir
+from .conceptos import BuscadorConceptos, con_versiones, series_posibles, unir
 from .eurostat import Instantanea
 from .extraer import (
     MODELO,
     OLLAMA,
+    TEMAS,
     VARIOS_ANIOS,
     Ficha,
     FichaRevisada,
@@ -52,13 +55,16 @@ from .extraer import (
     normalizar,
     quitar_inventos,
 )
-from .modelos import Veredicto
+from .fechas import INEEnFecha, datos_en_fecha, valida
+from .ine import SERIES as SERIES_FIJAS
+from .modelos import Indicador, Veredicto
 from .nombres import describir, nombre_claro
 from .organismos import FUERA, de_otro
 from .partir import RECORD as RECORD_FINAL
 from .partir import con_la_fecha, fiables, mismo_dato, partir
 from .principales import REPETIDAS, principales, sueltas
 from .series import (
+    ANIO_SUELTO,
     INE,
     MAX_OPCIONES,
     Cambio,
@@ -119,6 +125,7 @@ Ejemplos:
 
 class Estado(TypedDict, total=False):
     mensajes: list[Mensaje]
+    fecha: date | None  # cuándo se dijo; sin ella, se usan los datos de hoy
     frase: str
     ficha: FichaRevisada
     dicho: Dicho | None
@@ -201,6 +208,38 @@ def completar(mensajes: list[Mensaje]) -> list[Mensaje]:
     return [Mensaje(de="usuario", texto=f"{frase} {dicho}")]
 
 
+# "En el último trimestre", sin más, es el último publicado. "El último del año" es el cuarto.
+ULTIMO_TRIMESTRE = r"\b(en|durante) (?:el|este) último trimestre\b(?! del?\b)"
+_CON_TRIMESTRES = [
+    (TEMAS["pib"], SERIES_FIJAS[Indicador.PIB, "trimestral"][0]),
+    (r"\bparo\b|parad[oa]s|desemple|emple|ocupad|trabaj|asalariad", "EPA395871"),
+]
+
+
+def con_trimestre(mensajes: list[Mensaje], ine: INE) -> list[Mensaje]:
+    """Pone nombre al «último trimestre»: el último que había publicado de ese tema."""
+    frase = mensajes[0].texto
+    t = frase.lower()
+    if not re.search(ULTIMO_TRIMESTRE, t) or re.search(ANIO_SUELTO, " ".join(textos(mensajes))):
+        return mensajes
+    codigo = next((c for patron, c in _CON_TRIMESTRES if re.search(patron, t)), None)
+    if codigo is None:
+        return mensajes
+    try:
+        datos = ine.pedir(f"DATOS_SERIE/{codigo}?nult=80")["Data"]
+        ultimo = max((d for d in datos if d["Valor"] is not None), key=lambda d: d["Fecha"])
+        orden = ("primer", "segundo", "tercer", "cuarto")[ultimo["FK_Periodo"] - 19]
+    except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
+        return mensajes
+    cual = rf"\1 el {orden} trimestre de {ultimo['Anyo']}"
+    frase = re.sub(ULTIMO_TRIMESTRE, cual, frase, flags=re.I)
+    return [mensajes[0].model_copy(update={"texto": frase}), *mensajes[1:]]
+
+
+def textos(mensajes: list[Mensaje]) -> list[str]:
+    return [m.texto for m in mensajes if m.de == "usuario"]
+
+
 def acumula(e: Estado) -> bool:
     """Un cambio de varios años no está en las series fijas, salvo si ya lo han juzgado."""
     f, dicho = e["ficha"], e["dicho"]
@@ -281,8 +320,9 @@ class Agente:
         g.add_edge("proponer", END)
         return g.compile(checkpointer=self.memoria)
 
-    def responder(self, mensajes: list[Mensaje]) -> Respuesta:
-        return self._seguir({"mensajes": completar(mensajes)}, uuid.uuid4().hex)
+    def responder(self, mensajes: list[Mensaje], fecha: date | None = None) -> Respuesta:
+        entrada = {"mensajes": completar(mensajes), "fecha": valida(fecha)}
+        return self._seguir(entrada, uuid.uuid4().hex)
 
     def confirmar(self, hilo: str, opcion: int) -> Respuesta:
         """Sigue una comprobación en espera con la serie elegida (0, ninguna).
@@ -305,21 +345,29 @@ class Agente:
                 pasos=final["pasos"],
             )
         self.memoria.delete_thread(hilo)
-        return final["respuesta"].model_copy(update={"pasos": final["pasos"]})
+        respuesta = con_fecha(final["respuesta"], final.get("fecha"))
+        return respuesta.model_copy(update={"pasos": final["pasos"]})
+
+    def _ine(self, e: Estado) -> INE:
+        """El INE de hoy o, si se sabe cuándo se dijo la frase, el de aquel día."""
+        return INEEnFecha(self.ine, e["fecha"]) if e.get("fecha") else self.ine
 
     # Nodos: cada uno devuelve solo lo que cambia del estado.
 
     def _leer(self, e: Estado) -> Estado:
-        conversacion, dicho = preparar(e["mensajes"])
+        mensajes = con_trimestre(e["mensajes"], self._ine(e))
+        conversacion, dicho = preparar(mensajes)
         ficha = quitar_inventos(self.lector(conversacion), dicho)
         return {
             "ficha": ficha,
-            "frase": e["mensajes"][0].texto,
+            "mensajes": mensajes,
+            "frase": mensajes[0].texto,
             "pasos": [f"Leo la frase. Tema: {ficha.indicador}."],
         }
 
     def _reglas(self, e: Estado) -> Estado:
-        f, respuesta = e["ficha"], juzgar(e["ficha"], self.datos)
+        datos = datos_en_fecha(self.datos, self._ine(e)) if e.get("fecha") else self.datos
+        f, respuesta = e["ficha"], juzgar(e["ficha"], datos)
         de_aqui = not {f.pais, f.pais_ref} - {"ES", None}
         falta = respuesta.tipo == "veredicto" and respuesta.veredicto != Veredicto.CORRECTO
         if respuesta.veredicto not in (Veredicto.CORRECTO, Veredicto.FALSO):
@@ -445,7 +493,9 @@ class Agente:
         """Quita las que no tienen el dato o miden otra cosa, nunca las que no cuadran."""
         opciones, vistos, descartes = [], set(), []
         for serie in e["elegidas"]:
-            r = comparar(e["frase"], e["dicho"], serie, self.ine)
+            r = comparar(e["frase"], e["dicho"], serie, self._ine(e))
+            if r.dato is None and (completa := con_versiones(serie)) is not serie:
+                r = comparar(e["frase"], e["dicho"], completa, self._ine(e))
             if r.se_cumple is None and not (
                 r.otra_magnitud or r.incompleto or r.hace_poco or r.revisado or r.dudoso
             ):

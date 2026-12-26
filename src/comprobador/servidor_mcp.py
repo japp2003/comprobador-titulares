@@ -10,6 +10,7 @@ no se juzga hasta que la persona la elige. Lo segundo aquí solo se puede pedir:
 elegir por su cuenta.
 """
 
+from datetime import date
 from functools import cache
 from threading import Lock
 from typing import Annotated, Literal
@@ -24,6 +25,7 @@ from . import arranque
 from .chat import Mensaje, Respuesta, responder
 from .conceptos import Concepto, cargar, tema_de, unir
 from .extraer import ModeloNoDisponible
+from .fechas import valida
 from .nombres import nombre_claro
 from .series import PROYECCIONES, Serie, buscar_tablas, candidatas
 from .series import leer_dato as leer_del_ine
@@ -123,6 +125,10 @@ def comprobar_frase(
     frase: Annotated[
         str, Field(min_length=3, max_length=500, description="Tal como se dijo, con su cifra")
     ],
+    fecha: Annotated[
+        date | None,
+        Field(description="Cuándo se dijo, si se sabe: usa los datos publicados hasta ese día"),
+    ] = None,
 ) -> Comprobacion:
     """Comprueba si una frase con una cifra sobre España es cierta. Tarda hasta un minuto.
 
@@ -135,8 +141,14 @@ def comprobar_frase(
     """
     mensajes = [Mensaje(de="usuario", texto=frase)]
     try:
+        valida(fecha)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
+    try:
         a = agente()
-        return _comprobacion(a.responder(mensajes) if a else responder(mensajes, arranque.datos))
+        if a:
+            return _comprobacion(a.responder(mensajes, fecha))
+        return _comprobacion(responder(mensajes, arranque.datos, fecha=fecha, ine=arranque.ine))
     except (ModeloNoDisponible, httpx.HTTPError) as e:
         raise ToolError(SIN_MODELO) from e
 

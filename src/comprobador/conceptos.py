@@ -9,6 +9,7 @@ import gzip
 import json
 import re
 from collections.abc import Iterable
+from functools import cache
 from itertools import zip_longest
 from pathlib import Path
 from typing import Protocol
@@ -225,3 +226,20 @@ def guardar(conceptos: list[Concepto], ruta: Path = CONCEPTOS) -> None:
 def cargar(ruta: Path = CONCEPTOS) -> list[Concepto]:
     with gzip.open(ruta, "rt", encoding="utf-8") as f:
         return [Concepto.model_validate(json.loads(linea)) for linea in f]
+
+
+@cache
+def _por_codigo() -> dict[str, Concepto]:
+    return {v.codigo: c for c in cargar() for v in c.versiones}
+
+
+def con_versiones(serie: Serie) -> Serie:
+    """Le añade las otras series que miden lo mismo, para cuando a esta le falta el dato.
+
+    El INE abrió en 2026 series de cifras que ya publicaba: para una frase de antes, vale la vieja.
+    """
+    if serie.otras or not (c := _por_codigo().get(serie.codigo)):
+        return serie
+    otras = [c._serie(v) for v in c.versiones if v.codigo != serie.codigo]
+    otras.sort(key=lambda s: s.anual != serie.anual)
+    return serie.model_copy(update={"otras": otras})

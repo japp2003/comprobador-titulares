@@ -1,6 +1,7 @@
 """Una vuelta de chat: leer, preguntar lo que falte, hacer la cuenta y citar la fuente."""
 
 from collections.abc import Callable
+from datetime import date
 from decimal import Decimal
 from typing import Literal, NamedTuple
 from urllib.parse import urlencode
@@ -11,6 +12,7 @@ from . import ine, redactar
 from .buscar import Tabla
 from .eurostat import API, SERIES, DatoNoDisponible, Instantanea
 from .extraer import Ficha, FichaRevisada, leer, normalizar, numero, quitar_inventos
+from .fechas import INEEnFecha, datos_en_fecha, valida
 from .modelos import (
     EXISTENCIAS,
     PORCENTAJES,
@@ -22,7 +24,7 @@ from .modelos import (
     Veredicto,
 )
 from .redactar import NOMBRES, Dice
-from .series import Resultado
+from .series import INE, Resultado
 from .verificar import comprobar_variacion, se_cumple
 
 OPERADORES = {
@@ -91,11 +93,28 @@ def preparar(mensajes: list[Mensaje]) -> tuple[str, str]:
 
 
 def responder(
-    mensajes: list[Mensaje], datos: Instantanea, lector: Callable[[str], Ficha] = leer
+    mensajes: list[Mensaje],
+    datos: Instantanea,
+    lector: Callable[[str], Ficha] = leer,
+    fecha: date | None = None,
+    ine: INE | None = None,
 ) -> Respuesta:
     """Solo con las series fijas. El agente añade la búsqueda en las tablas del INE."""
     conversacion, dicho = preparar(mensajes)
-    return juzgar(quitar_inventos(lector(conversacion), dicho), datos)
+    if fecha := valida(fecha):
+        datos = datos_en_fecha(datos, INEEnFecha(ine or INE(), fecha))
+    return con_fecha(juzgar(quitar_inventos(lector(conversacion), dicho), datos), fecha)
+
+
+def con_fecha(r: Respuesta, fecha: date | None) -> Respuesta:
+    """Avisa de qué datos se han usado, si la respuesta enseña alguno."""
+    if fecha is None or not r.cuenta:
+        return r
+    aviso = (
+        f"Uso lo que estaba publicado el {redactar.dia(fecha)}, cuando se dijo. Si una cifra se "
+        "corrigió después, uso la corregida."
+    )
+    return r.model_copy(update={"supuestos": [*r.supuestos, aviso]})
 
 
 def con_serie(r: Resultado) -> Respuesta:
