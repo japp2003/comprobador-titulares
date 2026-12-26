@@ -19,7 +19,7 @@ Azure. Cada tecnología tiene que hacer falta de verdad: el autor debe poder jus
 
 ## Estado
 
-**Versión 1.0.0 cerrada el 2026-12-26**, con sus límites al principio del README. Publicada en GitHub ese día, con permiso del autor.
+**Versión 1.0.0 cerrada el 2026-12-26**, con sus límites en el README. Publicada en GitHub ese día, con permiso del autor.
 Hecho: datos, verificación numérica, 30 titulares etiquetados, evaluador y tests.
 Primer chat local con Ollama (`qwen3.5:4b`), **sin medir todavía** con los 30 titulares.
 Los filtros de `extraer.py` se ajustaron con otros titulares, pero Claude ya había leído los 30 (sin
@@ -274,5 +274,6 @@ acierto tiene un IC 95 % de 63 % a 90 %.
 - No metas en los prompts titulares del conjunto de evaluación ni sus motivos: sería hacer trampa.
 - No cambies una etiqueta para que pase un test; enséñale el caso al autor.
 - Claves en `.env` (ya ignorado por git), nunca en el código ni en el README.
-- El README solo cuenta lo que funciona. No inventes métricas ni ocultes limitaciones.
+- El README solo cuenta lo que funciona. No inventes métricas ni ocultes limitaciones. Es corto a propósito (2026-12-26): el detalle va en
+  `docs/como_funciona.md`, y las medidas, enteras y con sus fallos, en `docs/medidas.md`.
 - Enseña los cambios y pide confirmación antes de publicar en GitHub o crear recursos de pago.
