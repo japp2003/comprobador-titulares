@@ -1,5 +1,7 @@
 # Comprobador de titulares
 
+[![CI](https://github.com/japp2003/comprobador-titulares/actions/workflows/ci.yml/badge.svg)](https://github.com/japp2003/comprobador-titulares/actions/workflows/ci.yml)
+
 Contrasta frases de políticos y titulares sobre España con datos del INE y Eurostat, y da un
 veredicto: **correcto, falso o no comprobable**, con la cuenta y el enlace al dato oficial.
 
@@ -72,7 +74,7 @@ modelo ponga sin que estén en el texto.
 - [x] Medir con frases reales: diez medidas
 - [x] Confirmar siempre antes de juzgar
 - [ ] Medir los 30 titulares etiquetados
-- [ ] CI: `ruff` y los tests en cada subida. Está escrita y sus pasos, probados en local; falta verla en GitHub
+- [x] CI: `ruff` y los tests en cada subida
 - [x] INE como segunda fuente: meses y trimestres de España
 - [x] RAG con PostgreSQL y pgvector sobre el catálogo de tablas del INE
 - [ ] Notas metodológicas para detectar lo engañoso

@@ -19,7 +19,7 @@ Azure. Cada tecnología tiene que hacer falta de verdad: el autor debe poder jus
 
 ## Estado
 
-**Versión 1.0.0 cerrada el 2026-12-26**, con sus límites al principio del README. Nada está publicado en GitHub.
+**Versión 1.0.0 cerrada el 2026-12-26**, con sus límites al principio del README. Publicada en GitHub ese día, con permiso del autor.
 Hecho: datos, verificación numérica, 30 titulares etiquetados, evaluador y tests.
 Primer chat local con Ollama (`qwen3.5:4b`), **sin medir todavía** con los 30 titulares.
 Los filtros de `extraer.py` se ajustaron con otros titulares, pero Claude ya había leído los 30 (sin
@@ -229,8 +229,8 @@ python -m comprobador E03 E21
       países y 30 son de otro organismo. Fallos: R15 (regla fija de vivienda juzga otra cosa), series
       acabadas (salario de 2022) y frases con varias cifras. Los dos primeros, corregidos después de medir.
 
-- [ ] `.github/workflows/ci.yml` creado el 2026-12-26 con el permiso del autor: `ruff check .` y `pytest -q`. Probado en una copia
-      limpia y sin red, pero en el Mac: falta verlo en GitHub (Linux) cuando se publique.
+- [x] CI en `.github/workflows/ci.yml`: pasa en GitHub (2026-12-26). Repositorio: github.com/japp2003/comprobador-titulares. Se sube con
+      GitHub Desktop. Los commits usan el correo oculto de GitHub (`git config user.email` de este repositorio): no lo cambies.
 - [x] `python scripts/actualizar_datos.py` contra la API real, 2026-12-23: 77 valores, 0 cambios.
       Enseña los cambios al autor antes de usar `--guardar`.
 - [ ] Etiquetado ciego. El autor rellena `datos/etiquetado_ciego.csv` (ids barajados: cruza por el
