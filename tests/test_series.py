@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 
+from comprobador import series
 from comprobador.buscar import PorPalabras, Tabla
 from comprobador.series import (
     INE,
@@ -153,3 +154,30 @@ def test_si_falta_el_dato_usa_otra_version():
 def test_margen():
     assert margen(leer_cifra("El 19,5 % es pobre")) == Decimal("0.05")
     assert margen(leer_cifra("Hay 711.000 casas")) == Decimal("14220")
+
+
+@pytest.mark.parametrize("anio, ok", [(2022, None), (2024, False)])
+def test_no_juzga_el_presente_con_una_serie_que_ya_no_se_actualiza(anio, ok, monkeypatch):
+    class Hoy(series.date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 23)
+
+    monkeypatch.setattr(series, "date", Hoy)
+    tabla = Tabla(operacion="EAES", nombre_operacion="Op", tabla="Salarios", ids=[1])
+    serie = Serie(codigo="S1", nombre="Salario medio bruto.", tabla=tabla)
+    dato = {"Anyo": anio, "FK_Periodo": 28, "Valor": 26000, "Fecha": 1}
+
+    class Fuente(INE):
+        def __init__(self):
+            pass
+
+        def pedir(self, ruta):
+            return {"Unidad": {"Nombre": "Euros"}} if "SERIE/S1?det" in ruta else {"Data": [dato]}
+
+    frase = "El salario medio en España está en 30.000 euros"
+    r = comparar(frase, leer_cifra(frase), serie, Fuente())
+    assert r.se_cumple is ok
+    # Si la frase dice el año, un dato antiguo es justo el que hace falta.
+    con_anio = f"El salario medio fue de 30.000 euros en {anio}"
+    assert comparar(con_anio, leer_cifra(con_anio), serie, Fuente()).se_cumple is False

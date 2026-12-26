@@ -185,3 +185,13 @@ def test_lee_tambien_las_series_que_salen_de_una_tabla(poner, ine, monkeypatch):
     r = llamar("buscar_series", tema="viajeros en metro").structured_content["result"]
     assert [x["codigo"] for x in r] == ["ANIO", "METRO"]
     assert not llamar("leer_dato", codigo="METRO", anio=2024).is_error
+
+
+def test_varias_cifras_devuelve_las_partes(monkeypatch):
+    partes = Respuesta(tipo="partes", texto="Lleva 2 cifras", opciones=["una", "otra"])
+    monkeypatch.setattr(s, "_agente", AgenteFalso(partes))
+    r = llamar("comprobar_frase", frase="una y otra").structured_content
+    assert r["estado"] == "varias_cifras" and [o["que_mide"] for o in r["opciones"]] == [
+        "una",
+        "otra",
+    ]

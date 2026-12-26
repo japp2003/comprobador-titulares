@@ -1,6 +1,7 @@
 """El recorrido completo como un grafo de LangGraph.
 
     leer → reglas ─┬→ fin                       (hay serie fija, o hay que preguntar)
+                   ├→ partir → fin              (varias cifras: se enseñan por separado)
                    ├→ proponer → fin            (no hay una cifra que comprobar)
                    └→ reescribir → buscar → elegir → comparar → confirmar → fin
                                      ↑        └── ninguna sirve ──┤
@@ -41,11 +42,25 @@ from .chat import (
 )
 from .conceptos import BuscadorConceptos, series_posibles, unir
 from .eurostat import Instantanea
-from .extraer import MODELO, OLLAMA, Ficha, FichaRevisada, leer, quitar_inventos
+from .extraer import (
+    MODELO,
+    OLLAMA,
+    VARIOS_ANIOS,
+    Ficha,
+    FichaRevisada,
+    leer,
+    normalizar,
+    quitar_inventos,
+)
 from .modelos import Veredicto
-from .nombres import describir
+from .nombres import describir, nombre_claro
+from .organismos import FUERA, de_otro
+from .partir import fiables, partir
+from .principales import REPETIDAS, principales, sueltas
 from .series import (
     INE,
+    MAX_OPCIONES,
+    Cambio,
     Dato,
     Dicho,
     Elector,
@@ -53,21 +68,40 @@ from .series import (
     Serie,
     buscar_tablas,
     candidatas,
+    cifras,
+    como_cambio,
     comparar,
     elegir,
+    falta_anio,
     leer_cifra,
+    misma_unidad,
     ocultar_cifra,
     parecido,
+    sin_partida,
 )
 
 MAX_BUSQUEDAS = 2
+DESDE_CUANDO = "¿Desde qué año? También puedes decir «en el último año»."
+ANIO_DEL_PERIODO = "¿De qué año es ese dato?"
+MESES_SUELTOS = "varios meses o una variación mensual"
 # Por debajo de este parecido, la serie no se propone. Elegido con 94 frases ya usadas: conserva
 # 46 de 48 series buenas y se calla en 21 de las 29 frases sin respuesta en el INE (antes, en 6).
 UMBRAL = 0.3
 # Lo único que se puede recuperar del estado guardado mientras se espera la respuesta del usuario.
 GUARDADOS = [
     (c.__module__, c.__name__)
-    for c in (Mensaje, Respuesta, FichaRevisada, Dicho, Tabla, Serie, Dato, Resultado, Veredicto)
+    for c in (
+        Mensaje,
+        Respuesta,
+        FichaRevisada,
+        Dicho,
+        Tabla,
+        Serie,
+        Dato,
+        Cambio,
+        Resultado,
+        Veredicto,
+    )
 ]
 
 REESCRIBIR = """Traduces una frase de la calle al lenguaje del catálogo de tablas de un instituto de
@@ -89,9 +123,11 @@ class Estado(TypedDict, total=False):
     tablas: list[Tabla]
     series: list[Serie]
     elegidas: list[Serie]
+    anadidas: list[str]
     opciones: list[Resultado]
     aceptada: bool
     respuesta: Respuesta
+    ajena: bool
     # Estos se acumulan de un paso a otro en vez de sustituirse.
     descartadas: Annotated[list[str], operator.add]
     pasos: Annotated[list[str], operator.add]
@@ -116,6 +152,73 @@ def reescribir(frase: str) -> str:
     return r.json()["message"]["content"].strip().split("\n")[0]
 
 
+def _buscable(f: FichaRevisada, dicho: Dicho | None = None) -> bool:
+    """Los detalles que no impiden buscar un cambio en las tablas del INE."""
+    if f.detalle == MESES_SUELTOS and dicho and dicho.periodo:
+        return True
+    return not f.detalle or f.detalle in CON_TABLAS | {VARIOS_ANIOS, "una parte del índice"}
+
+
+RECORD = "una tendencia o un récord"
+
+
+def _citadas(frase: str, dicho: Dicho) -> list[Serie]:
+    """Las series puestas a mano que sirven para esta cuenta."""
+    if not (dicho.acumula or dicho.periodo):
+        return []
+    return [s for s in principales(frase) if misma_unidad(s, dicho)]
+
+
+def _con_record(frase: str, detalle: str) -> bool:
+    """«Récord de turistas en 2025, con 96 millones»: la cifra se puede comprobar; el récord, no."""
+    t = frase.lower()
+    return (
+        detalle == RECORD
+        and bool(re.search(r"récord|históric", t))
+        and not re.search(r"consecutiv|encaden|\blleva\b|\bnunca\b", t)
+    )
+
+
+def _avisar_record(r: Respuesta, detalle: str | None) -> Respuesta:
+    if detalle != RECORD:
+        return r
+    aviso = "Solo compruebo la cifra, no si es un récord."
+    return r.model_copy(update={"supuestos": [*r.supuestos, aviso]})
+
+
+def completar(mensajes: list[Mensaje]) -> list[Mensaje]:
+    """Une la frase y la respuesta a «¿Desde qué año?» en una sola frase."""
+    if len(mensajes) < 3 or mensajes[-2].texto not in (DESDE_CUANDO, ANIO_DEL_PERIODO):
+        return mensajes
+    frase, dicho = mensajes[0].texto.rstrip(" ."), mensajes[-1].texto.strip(" .")
+    if m := re.fullmatch(r"(?:en |el |el año |en el año )?((?:19|20)\d\d)", dicho, re.I):
+        dicho = f"{'en' if mensajes[-2].texto == ANIO_DEL_PERIODO else 'desde'} {m[1]}"
+    return [Mensaje(de="usuario", texto=f"{frase} {dicho}")]
+
+
+def acumula(e: Estado) -> bool:
+    """Un cambio de varios años no está en las series fijas, salvo si ya lo han juzgado."""
+    f, dicho = e["ficha"], e["dicho"]
+    if dicho is None or not dicho.varios_anios or {f.pais, f.pais_ref} - {"ES", None}:
+        return False
+    if not _buscable(f, dicho):
+        return False
+    if dicho.cuenta == "suma":
+        return True  # las reglas fijas leen un año, no suman varios
+    juzgada = e["respuesta"].veredicto in (Veredicto.CORRECTO, Veredicto.FALSO)
+    return not (juzgada and dicho.desde and not f.ya_es_variacion)
+
+
+def sin_versiones_viejas(opciones: list[Resultado]) -> list[Resultado]:
+    """De dos series con el mismo nombre que comparan fechas, solo la que llega más lejos."""
+    fin = {}
+    for r in opciones:
+        if r.cambio:
+            nombre = nombre_claro(r.serie)
+            fin[nombre] = max(fin.get(nombre, ""), r.cambio.fin[:4])
+    return [r for r in opciones if not r.cambio or r.cambio.fin[:4] == fin[nombre_claro(r.serie)]]
+
+
 class Agente:
     def __init__(
         self,
@@ -128,11 +231,13 @@ class Agente:
         redactor: Callable[[str], str] = reescribir,
         medidor: Callable[[str, Serie], float] = parecido,
         max_busquedas: int = MAX_BUSQUEDAS,
+        partidor: Callable[[str], list[str]] = partir,
     ):
         self.datos, self.buscador, self.ine = datos, buscador, ine
         self.conceptos = conceptos
         self.lector, self.elector, self.redactor = lector, elector, redactor
         self.medidor, self.max_busquedas = medidor, max_busquedas
+        self.partidor = partidor
         self.memoria = InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=GUARDADOS))
         self.grafo = self._montar()
 
@@ -141,6 +246,7 @@ class Agente:
         for nombre in (
             "leer",
             "reglas",
+            "partir",
             "buscar",
             "elegir",
             "comparar",
@@ -151,7 +257,10 @@ class Agente:
             g.add_node(nombre, getattr(self, f"_{nombre}"))
         g.add_edge(START, "leer")
         g.add_edge("leer", "reglas")
-        g.add_conditional_edges("reglas", self._tras_reglas, ["reescribir", "proponer", END])
+        g.add_conditional_edges(
+            "reglas", self._tras_reglas, ["partir", "reescribir", "proponer", END]
+        )
+        g.add_edge("partir", END)
         g.add_edge("reescribir", "buscar")
         g.add_edge("buscar", "elegir")
         g.add_conditional_edges("elegir", self._tras_elegir, ["comparar", "buscar", "proponer"])
@@ -163,7 +272,7 @@ class Agente:
         return g.compile(checkpointer=self.memoria)
 
     def responder(self, mensajes: list[Mensaje]) -> Respuesta:
-        return self._seguir({"mensajes": mensajes}, uuid.uuid4().hex)
+        return self._seguir({"mensajes": completar(mensajes)}, uuid.uuid4().hex)
 
     def confirmar(self, hilo: str, opcion: int) -> Respuesta:
         """Sigue una comprobación en espera con la serie elegida (0, ninguna).
@@ -200,11 +309,55 @@ class Agente:
         }
 
     def _reglas(self, e: Estado) -> Estado:
-        return {
-            "respuesta": juzgar(e["ficha"], self.datos),
-            "dicho": leer_cifra(e["frase"]),
-            "busquedas": 0,
-        }
+        f, respuesta = e["ficha"], juzgar(e["ficha"], self.datos)
+        de_aqui = not {f.pais, f.pais_ref} - {"ES", None}
+        falta = respuesta.tipo == "veredicto" and respuesta.veredicto != Veredicto.CORRECTO
+        if respuesta.veredicto not in (Veredicto.CORRECTO, Veredicto.FALSO):
+            if ajena := self._ajena(e["frase"]):
+                return {"respuesta": ajena, "dicho": leer_cifra(e["frase"]), "ajena": True}
+        if falta and de_aqui and _buscable(f) and sin_partida(e["frase"]):
+            respuesta = Respuesta(tipo="pregunta", texto=DESDE_CUANDO)
+        dicho = leer_cifra(e["frase"])
+        callada = respuesta.veredicto == Veredicto.NO_COMPROBABLE and not respuesta.posible_revision
+        if callada and de_aqui and _buscable(f, dicho) and falta_anio(dicho):
+            respuesta = Respuesta(tipo="pregunta", texto=ANIO_DEL_PERIODO)
+        return {"respuesta": respuesta, "dicho": dicho, "busquedas": 0}
+
+    def _ajena(self, frase: str) -> Respuesta | None:
+        """La respuesta para lo que no publica el INE."""
+        if hallado := de_otro(frase):
+            que, quien = hallado
+            nombre = quien.nombre.removeprefix("el ").removeprefix("la ")
+            return Respuesta(
+                tipo="veredicto",
+                veredicto=Veredicto.NO_COMPROBABLE,
+                texto=f"No lo puedo comprobar: el INE no publica {que}. Búscalo en {quien.nombre}.",
+                fuentes=[{"nombre": nombre, "url": quien.url}],
+            )
+        if re.search(FUERA, frase.lower()):
+            return Respuesta(
+                tipo="veredicto",
+                veredicto=Veredicto.NO_COMPROBABLE,
+                texto="Fuera de España solo puedo comprobar paro, inflación, PIB y vivienda.",
+            )
+        return None
+
+    def _partir(self, e: Estado) -> Estado:
+        partes = self.partidor(e["frase"])
+        if fiables(e["frase"], partes):
+            return {
+                "respuesta": Respuesta(
+                    tipo="partes",
+                    texto=f"Tu frase lleva {len(partes)} cifras. ¿Cuál compruebo?",
+                    opciones=partes,
+                ),
+                "pasos": ["Separo la frase en afirmaciones de una cifra."],
+            }
+        paso = {"pasos": ["No consigo separar las cifras sin cambiar lo que dice la frase."]}
+        if e["respuesta"].tipo == "pregunta" or e.get("ajena"):
+            return paso
+        texto = "Tu frase lleva varias cifras y no sé separarlas. Prueba con una sola."
+        return paso | {"respuesta": e["respuesta"].model_copy(update={"texto": texto})}
 
     def _reescribir(self, e: Estado) -> Estado:
         tecnica = self.redactor(ocultar_cifra(e["frase"]))
@@ -212,25 +365,39 @@ class Agente:
 
     def _buscar(self, e: Estado) -> Estado:
         """Junta tablas y cifras concretas. La segunda vez cruza las consultas."""
-        frase, tecnica = e["frase"], e["tecnica"]
+        frase, tecnica, dicho = e["frase"], e["tecnica"], e["dicho"]
+        pasos = []
+        if e["busquedas"] and (calculable := como_cambio(dicho, frase)):
+            dicho = calculable
+            pasos = ["No hay una serie con esa variación: busco la cantidad para calcularla."]
         para_tablas, para_cifras = (frase, tecnica) if e["busquedas"] == 0 else (tecnica, frase)
         tablas = buscar_tablas(para_tablas, self.buscador)
         # Las palabras técnicas ayudan a reconocer las partes del nombre de una serie.
         palabras = frase if para_tablas == frase else f"{frase} {re.sub(r'[0-9]+', ' ', tecnica)}"
         series = unir(
-            candidatas(palabras, e["dicho"], tablas, self.ine),
-            series_posibles(para_cifras, frase, e["dicho"], self.conceptos),
+            candidatas(palabras, dicho, tablas, self.ine),
+            series_posibles(para_cifras, frase, dicho, self.conceptos),
         )
+        primeras = _citadas(frase, dicho) or sueltas(frase, dicho)
+        if primeras:
+            sobran = {p.codigo for p in primeras} | REPETIDAS
+            series = primeras + [s for s in series if s.codigo not in sobran]
         series = [s for s in series if s.codigo not in e.get("descartadas", [])]
         return {
             "tablas": e.get("tablas") or tablas,
             "series": series,
+            "dicho": dicho,
             "busquedas": e["busquedas"] + 1,
-            "pasos": [f"Búsqueda {e['busquedas'] + 1}: {len(series)} series posibles."],
+            "pasos": [*pasos, f"Búsqueda {e['busquedas'] + 1}: {len(series)} series posibles."],
         }
 
     def _elegir(self, e: Estado) -> Estado:
         numeros = self.elector(ocultar_cifra(e["frase"]), e["series"]) if e["series"] else []
+        # El modelo a veces solo elige la tasa total. Esta también pasa por el filtro de parecido.
+        fijas = {s.codigo for s in sueltas(e["frase"], e["dicho"])}
+        faltan = [i for i, s in enumerate(e["series"], 1) if s.codigo in fijas and i not in numeros]
+        if faltan:
+            numeros = [*numeros[: MAX_OPCIONES - len(faltan)], *faltan]
         if not numeros:
             return {
                 "elegidas": [],
@@ -238,8 +405,16 @@ class Agente:
                 "pasos": ["Ninguna mide lo que dice la frase."],
             }
         elegidas = [e["series"][n - 1] for n in numeros]
+        anadidas = []
+        if citadas := _citadas(e["frase"], e["dicho"]):
+            # Si el modelo se deja la más citada, se añade y pasa por el mismo filtro de parecido.
+            codigos = {s.codigo for s in elegidas}
+            faltan = [s for s in citadas if s in e["series"] and s.codigo not in codigos]
+            elegidas = [*elegidas[: MAX_OPCIONES - len(faltan)], *faltan]
+            anadidas = [s.codigo for s in faltan]
         return {
             "elegidas": elegidas,
+            "anadidas": anadidas,
             "pasos": [f"Podría ser {s.codigo}: {s.nombre}" for s in elegidas],
         }
 
@@ -248,13 +423,19 @@ class Agente:
         opciones, vistos, descartes = [], set(), []
         for serie in e["elegidas"]:
             r = comparar(e["frase"], e["dicho"], serie, self.ine)
-            if r.se_cumple is None and not r.otra_magnitud:
+            if r.se_cumple is None and not (r.otra_magnitud or r.incompleto or r.hace_poco):
                 descartes.append((serie.codigo, r.motivo))
             elif (r.dato.valor, r.dato.periodo) not in vistos:
                 vistos.add((r.dato.valor, r.dato.periodo))
                 opciones.append(r)
+        opciones = sin_versiones_viejas(opciones)
         frase = ocultar_cifra(e["frase"])
-        puntuadas = [(self.medidor(frase, r.serie), r) for r in opciones]
+        # Las de la lista hecha a mano ya se sabe qué miden: basta con que el modelo las elija.
+        citadas = {s.codigo for s in _citadas(frase, e["dicho"])}
+        fijas = citadas - set(e.get("anadidas", []))
+        puntuadas = [
+            (1.0 if r.serie.codigo in fijas else self.medidor(frase, r.serie), r) for r in opciones
+        ]
         descartes += [(r.serie.codigo, "mide otra cosa") for p, r in puntuadas if p < UMBRAL]
         # La que más se parece, la primera. No se mira si la cifra cuadra.
         puntuadas.sort(key=lambda x: -x[0])
@@ -266,20 +447,24 @@ class Agente:
 
     def _confirmar(self, e: Estado) -> Estado:
         # Aquí se para el grafo hasta que el usuario responde: 0 es "ninguna".
-        n = interrupt([describir(r.serie) for r in e["opciones"]])
+        n = interrupt([describir(r.serie, r.dato, r.cambio, r.dicho) for r in e["opciones"]])
         if n == 0:
             return {"aceptada": False, "pasos": ["Dices que ninguna mide eso."]}
         r = e["opciones"][n - 1]
         return {
             "aceptada": True,
-            "respuesta": con_serie(r),
+            "respuesta": _avisar_record(con_serie(r), e["ficha"].detalle),
             "pasos": [f"Eliges {r.serie.codigo}. Leo el dato y lo comparo."],
         }
 
     def _proponer(self, e: Estado) -> Estado:
         tablas = (e.get("tablas") or buscar_tablas(e["frase"], self.buscador))[:3]
+        # Las reglas fijas pudieron juzgarla con otro periodo: sin serie no hay veredicto.
+        previa = Respuesta(
+            tipo="veredicto", veredicto=Veredicto.NO_COMPROBABLE, texto=e["respuesta"].texto
+        )
         return {
-            "respuesta": con_tablas(e["respuesta"], tablas, buscado=e["busquedas"] > 0),
+            "respuesta": con_tablas(previa, tablas, buscado=e["busquedas"] > 0),
             "pasos": ["No puedo juzgarla: propongo tablas."],
         }
 
@@ -287,6 +472,14 @@ class Agente:
 
     def _tras_reglas(self, e: Estado) -> str:
         f = e["ficha"]
+        if e["respuesta"].texto in (DESDE_CUANDO, ANIO_DEL_PERIODO):
+            return END
+        if self._varias_cifras(e):
+            return "partir"
+        if e.get("ajena"):
+            return END
+        if acumula(e):
+            return "reescribir"
         detalle = f.detalle or ""
         parados = f.indicador == "paro" and f.medida_paro == "personas"
         if not (f.indicador == "otro" or detalle in CON_TABLAS or parados):
@@ -294,9 +487,20 @@ class Agente:
         if "Interior" in detalle:
             # Las entradas irregulares no están en el INE: proponer tablas despistaría.
             return END
+        if detalle == MESES_SUELTOS and e["dicho"] and e["dicho"].periodo:
+            return "reescribir"
+        if e["dicho"] and _con_record(e["frase"], detalle):
+            return "reescribir"
         # Un récord o una tendencia no se comprueban con un solo dato.
         comprobable = e["dicho"] is not None and (not detalle or detalle in CON_TABLAS)
         return "reescribir" if comprobable else "proponer"
+
+    def _varias_cifras(self, e: Estado) -> bool:
+        """Solo si las reglas no la han juzgado: ellas ya entienden «del 15 al 10 %»."""
+        r = e["respuesta"]
+        juzgada = r.veredicto in (Veredicto.CORRECTO, Veredicto.FALSO) or r.posible_revision
+        sola = len(e["mensajes"]) == 1
+        return sola and not juzgada and len(cifras(normalizar(e["frase"]).lower())) > 1
 
     def _tras_elegir(self, e: Estado) -> str:
         return "comparar" if e["elegidas"] else self._otra_vez(e)

@@ -106,7 +106,7 @@ function pintar(caja, d) {
     [...d.opciones, "Ninguna"].forEach((texto, i) => {
       const b = document.createElement("button");
       b.type = "button"; fila.append(b);
-      // Cada opción llega como «serie | tabla | operación».
+      // Cada opción llega como «serie | año | tabla | operación».
       const [serie, ...resto] = texto.split(" | ");
       const nombre = document.createElement("b"); nombre.textContent = serie; b.append(nombre);
       if (resto.length) {
@@ -116,6 +116,20 @@ function pintar(caja, d) {
         if (boton.disabled) return;
         fila.remove(); parrafo(burbuja("usuario"), serie);
         comprobar("/api/confirmar", { hilo: d.hilo, opcion: (i + 1) % (d.opciones.length + 1) });
+      });
+    });
+  }
+  if (d.tipo === "partes") {
+    const fila = document.createElement("div");
+    fila.className = "opciones"; caja.append(fila);
+    d.opciones.forEach((texto) => {
+      const b = document.createElement("button"), nombre = document.createElement("b");
+      b.type = "button"; nombre.textContent = texto; b.append(nombre); fila.append(b);
+      // Las demás partes se quedan, para comprobarlas después.
+      b.addEventListener("click", () => {
+        if (boton.disabled) return;
+        b.remove(); if (!fila.children.length) fila.remove();
+        mensajes = []; entrada.value = texto; document.getElementById("f").requestSubmit();
       });
     });
   }

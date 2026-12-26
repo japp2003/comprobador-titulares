@@ -162,6 +162,188 @@ Los nombres del INE ("Urbano por metro. Viajeros transportados") se aclaran con 
   denunciados, los delitos con condena. Ahí hay que pulsar "Ninguna".
 - Las frases las escribió un LLM (Claude) y son pocas.
 
+### Cuarta medida: titulares con meses y trimestres
+
+24 titulares de prensa de 2026 con datos mensuales o trimestrales del INE (`datos/frases_reales_4.jsonl`). Se midió
+una sola vez, con el código y las referencias fijados antes. Los eligió y revisó Claude. Son solo de prensa y de los
+temas recién añadidos, así que **no se comparan con las medidas anteriores ni dicen nada de las frases de políticos**.
+
+| Resultado | Titulares |
+|---|---|
+| Bien: la primera opción es la buena y la cuenta coincide | 5 |
+| A medias: una de sus dos cifras | 1 |
+| Se calla | 11 |
+| Serie, cuenta o veredicto equivocado | 7 |
+
+- **Resuelve del todo 5 de 24** (IC 95 %: 9 % a 40 %). Son hipotecas, compraventas, turistas y noches de hotel.
+- **Dos «falso» equivocados sin preguntar:** comparó los precios de los hoteles con la inflación, y los embargos de
+  vivienda con el precio de la vivienda.
+- Otros cinco fallos salieron al elegir la serie o la cuenta. Dos veces ofreció el «coeficiente de variación», que
+  es el error de la encuesta y no una subida, o lo que varía de un mes al siguiente.
+- Se calla con dos cifras del mismo dato («41.626 hipotecas, un 19,6 % menos»), con el comercio minorista y con las
+  ejecuciones hipotecarias. Varios titulares tampoco dicen de qué mes hablan.
+
+Corregido **después de medir**, sin medir con titulares nuevos: las dos reglas que daban esos «falso», las series
+del error de la encuesta, las variaciones mensuales si la frase no las pide, y «aún tiene 2,5 millones de parados», que
+dice cuántos hay y no cuánto
+bajan. Al repetir los fallos, dos pasan a salir bien y las del comercio minorista se callan. Con los hoteles sigue ofreciendo
+datos de albergues, y con los embargos, un dato anual que no sirve para juzgar.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_4
+```
+
+### Tercera medida con frases reales
+
+36 frases nuevas de 2025 y 2026 (`datos/frases_reales_3.jsonl`): 17 titulares de prensa con datos del INE, 16 frases de
+políticos y 3 virales. Se midió una sola vez, con el código y las referencias fijados antes, y ya con sumas,
+diferencias y la lista de organismos. Las eligió y revisó Claude.
+
+| Dónde está la respuesta | Frases | Bien | Pregunta el año | Se calla | Serie o veredicto equivocado |
+|---|---|---|---|---|---|
+| Un solo dato del INE | 15 | 2 | 4 | 7 | 2 |
+| El INE, con una cuenta | 9 | 1, y otra a medias | 0 | 2 | 5 |
+| Otro organismo | 12 | 10 se calla | 0 | — | 2 |
+
+- **Resuelve del todo 3 de las 24 que puede contestar el INE** (IC 95 %: 4 % a 31 %) y se calla en 10 de las 12 que no
+  (55 % a 95 %). Sigue siendo más prudente que útil.
+- **Un «falso» equivocado sin preguntar:** «la inflación se modera hasta el 4,1 %» era el adelanto del INE; el dato
+  definitivo es 4,0 %.
+- **Otros seis fallos, al elegir una serie:** comparaba dos grupos («el paro extranjero supera en un 64 % al nacional») con
+  una sola tasa, y llamaba falsa la subida de los huevos porque la serie acababa en 2025.
+- «En noviembre», sin año, se pregunta a propósito: puede ser de otro año.
+- Los titulares de prensa son más fáciles que las frases de políticos, así que esta tabla no se compara
+  directamente con la anterior.
+
+Corregido **después de medir**, y por tanto sin medir con frases nuevas:
+
+- Una décima de diferencia en el IPC de un mes ya no es «falso»: puede ser el adelanto. Tampoco una cifra pequeña que
+  puede hablar solo de ese mes.
+- No juzga comparaciones entre dos grupos, ni desmiente una subida de precios con una serie que no llega a hoy.
+- Huevos, leche, patatas, legumbres, pan, café, gasolina y gas tienen su serie mensual en la lista hecha a mano.
+- Un precio que se cumplía hace uno o dos meses no es «falso»: depende de cuándo se dijo la frase.
+- Si la API del INE falla un momento, repite la petición. Antes descartaba esa serie sin decirlo y ofrecía solo las
+  parecidas. Tampoco ofrece ya datos de una región que la frase no nombra.
+- «Récord de turistas, con 96,8 millones» se busca, y avisa de que no comprueba el récord.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_3
+```
+
+### Segunda medida con frases reales
+
+33 frases nuevas de diez partidos, sacadas de 19 páginas de Newtral de 2025 y 2026 (`datos/frases_reales_2.jsonl`).
+Se midió una sola vez, con el código y las referencias fijados antes, y después de añadir los cambios entre dos
+fechas y la separación de frases. La revisión de las series propuestas es manual y la hizo Claude.
+
+| Dónde está la respuesta | Frases | Qué hace el chat |
+|---|---|---|
+| Un solo dato del INE | 5 | **Ninguna bien:** en 4 usa una serie o una cifra que no es; en 1 se calla |
+| El INE, comparando fechas o sumando años | 8 | 1 bien (la vivienda, +70 %); en 7 se calla |
+| Otro organismo | 20 | Se calla en 17; en 3 propone series que no son |
+
+- **Resuelve 1 de las 13 que puede contestar el INE** (IC 95 %: 1 % a 33 %) y se calla en 17 de las 20 que no (64 % a
+  95 %). Las mejoras funcionan con frases sencillas, pero casi no se notan en las reales.
+- **No lee los números escritos con palabras.** En «tres millones de parados y un millón de vacantes» solo ve el
+  millón, y lo compara con los parados. Ese número aparece en letra en 7 de las 33 frases.
+- **Pierde el grupo del que se habla:** con «un 15 % de españoles en paro» usa la tasa de toda la población sin
+  preguntar, y con «inmigrantes legales» propone también la total.
+- **Los dos fallos anteriores se corrigieron después de medir**, así que la tabla no los refleja: ahora se leen los
+  números en letra (`letras.py`) y, si la frase habla de españoles o de extranjeros, el chat busca la serie de ese
+  grupo y pregunta. De las cuatro partes de esas dos frases, tres llegan ya a la cifra buena; en «puestos que no se
+  cubren» no encuentra las vacantes. Falta medirlo con frases nuevas.
+- Newtral elige frases dudosas: no representan todo lo que dicen los políticos.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_2
+```
+
+### Frases reales de políticos
+
+41 frases de la campaña del 29N de 2026 (PSOE, PP, Vox, Frente Amplio, Sumar y Junts) y su verificación en
+Maldita, Newtral o Politicheck: las que llevaban una cifra de economía, vivienda, población o migración en las
+páginas consultadas, sin repetir. Una sola pasada, sin tocar el código. Están en `datos/frases_reales.jsonl`,
+junto a un titular de prensa sobre el alquiler (R00) que no entra en la cuenta.
+
+| Dónde está la respuesta | Frases | Qué hace el chat |
+|---|---|---|
+| Un solo dato del INE | 3 | En 2 propone la serie buena; en 1 se calla |
+| El INE o Eurostat, comparando fechas o países | 8 | Se calla en las 8 |
+| Otro organismo | 30 | Se calla en 26, propone series que no son en 3 y **da un "falso" equivocado en 1** |
+
+- **Casi no sirve todavía para frases reales.** No es que falle mucho: es que se calla. Muchas llevan varias
+  cifras o comparan con 2018, y la mayoría depende de la Seguridad Social, ministerios u otras fuentes.
+- El "falso" equivocado: comparó el porcentaje de viviendas ocupadas con la subida del precio de la vivienda.
+- Con el salario medio, la primera opción era una serie que acaba en 2022 y la buena, de 2024, la segunda. El
+  botón no decía de qué año es el dato.
+
+Los dos últimos fallos ya están corregidos, después de esta medida, así que la tabla es la de antes:
+
+- Las reglas fijas de vivienda y PIB solo juzgan frases que hablen de una subida o una bajada, y las de precios
+  apartan los de un producto concreto. Lo demás va al buscador.
+- Si la frase habla de ahora, no se usa una serie cuyo último dato tenga más de tres años. El botón enseña el
+  año del dato, no la cifra.
+- Con 116 frases antiguas los resultados no cambian. La mejora con frases reales nuevas está sin medir.
+
+```bash
+python scripts/evaluar_reales.py frases_reales
+```
+
+### Cambios entre dos fechas
+
+El chat también comprueba frases como «los alimentos han subido un 43 % desde 2018», «entre 2018 y 2024» o «en
+los últimos ocho años». Lee la serie del INE y hace la división; el LLM no calcula nada.
+
+- «Desde 2018» no dice el mes. En precios se calcula desde cada mes de ese año; en empleo, con el mismo trimestre
+  de los dos años y con el año completo. La respuesta enseña el intervalo, y basta con que la frase caiga dentro.
+- Lo que se suma, como los turistas o los nacimientos, se compara por años completos.
+- No se aplica a tasas, porque «baja un 20 %» puede ser en puntos o en porcentaje. Con «desde que gobierna»
+  pregunta el año.
+- Las series más citadas (empleo, paro, precios, alimentos, luz, gasóleo, vivienda y salarios) están en una lista
+  corta hecha a mano, `principales.py`: el buscador las perdía entre cientos de tablas de detalle.
+- Si la frase nombra una comunidad o ciudad de la lista, no se usa el dato de toda España.
+
+Probado con unas veinte frases escritas durante el desarrollo, que no sirven como medida. **Falta medirlo con
+frases reales nuevas**.
+
+### Sumas y diferencias entre años
+
+- **Suma** lo que ocurre cada año: «han entrado ocho millones desde 2018» suma las llegadas de esos años completos.
+  Como «desde 2018» no aclara si ese año cuenta, da un intervalo con y sin él.
+- **Resta** lo que se mide en un momento: «hay dos millones más de ocupados que en 2021».
+- Con las migraciones ofrece las dos cifras, llegadas y saldo (llegadas menos salidas), y avisa de que las llegadas
+  no descuentan a quienes se fueron e incluyen a los españoles que vuelven. Las llegadas de 2020 y antes salen de otra estadística del INE.
+- Si falta el año en curso y eso puede cambiar el resultado, enseña la cuenta, pero no juzga.
+- **Usa los datos de hoy, no los de la fecha de la frase.** «Medio millón de empleos en el último año» puede ser
+  cierto cuando se dijo y no ahora, o al revés.
+
+### Meses y trimestres
+
+- **Suma** los meses: «37 millones de turistas hasta mayo» suma de enero a mayo.
+- **Resta** dos trimestres: «la EPA crea 73.600 empleos» compara con el trimestre anterior. Si dice «interanual», con el
+  mismo trimestre del año antes.
+- **Calcula la subida** si el INE solo publica la cantidad: «las ventas de viviendas caen un 22 % en octubre».
+- Si falta el año, lo pregunta. No junta porcentajes de varios meses («suben un 3 % hasta mayo»).
+- La población se cuenta el primer día de cada trimestre: lo que crece en el tercero se ve en el dato del cuarto.
+
+### Lo que publican otros organismos
+
+Si la frase trata de desahucios, afiliación, pensiones, paro registrado, delitos o vivienda construida, entre otros,
+el chat no busca en el INE: dice quién publica el dato y enlaza su web. Es una lista corta hecha a mano
+(`organismos.py`); no lee esos datos.
+
+### Frases con varias cifras
+
+«La compra ha subido un 43 %, el diésel un 52 % y la luz un 13 %» se separa en tres afirmaciones y se elige cuál
+comprobar.
+
+- Las separa el LLM, porque hay que repetir el sujeto, y las vigila el código: cada cifra aparece una vez, con su
+  unidad y su verbo, sin palabras nuevas ni perdidas. Si algo no cuadra, el chat lo dice y no juzga.
+- «El 1 % concentra el 26 % de la riqueza» o «del 15 al 10 %» no se separan: por partes no significan lo mismo.
+- Si una frase dice «ha subido un 43 %» sin fecha, o «desde que gobierna», el chat pregunta desde qué año.
+- De 9 frases reales con varias cifras, 8 de políticos y el titular (ya usadas, no es una medida), separa 4. En una de ellas, la segunda
+  parte se queda sin sujeto.
+
 ### Medida anterior
 
 
@@ -241,7 +423,7 @@ carpeta pide permiso para arrancarlo. En otro asistente, con la ruta completa al
 - "Inmigrantes" puede ser por nacionalidad o por país de nacimiento: prueba las dos y dice cuál.
 - Las cifras de personas admiten entre un 2 % y un 10 %, según lo redondas que sean. Es una decisión.
 - No tiene las entradas irregulares, que publica Interior.
-- No acumula variaciones de varios años.
+- No juzga con los datos que había cuando se dijo la frase, sino con los de hoy.
 - Con las tablas del INE solo juzga frases con una única cifra. Los datos se leen en el momento, así que
   necesita internet y el resultado puede cambiar si el INE los revisa.
 - Los titulares son **inventados**, más limpios que los reales. Los resultados serán optimistas.

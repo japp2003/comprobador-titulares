@@ -19,6 +19,7 @@ TRIMESTRES = ("primer", "segundo", "tercer", "cuarto")
 PRIMER_DIA = ("enero", "abril", "julio", "octubre")
 MAS_MENOS = {Operador.MAYOR: "más de ", Operador.MENOR: "menos de ", Operador.APROX: ""}
 VECES = {Decimal("0.5"): "la mitad", Decimal(2): "el doble", Decimal(3): "el triple"}
+LLEGADAS = "EM1770185"
 SIN_NOMBRE = {"", "número", "unidades", "---", "tasas"}
 
 
@@ -238,6 +239,8 @@ def frente_a_cambio(
 
 def de_serie(r: Resultado) -> str:
     """El dato de la serie que ha elegido el usuario."""
+    if r.cambio:
+        return _de_cambio(r) if r.cambio.cuenta == "variacion" else _de_cantidad(r)
     dato, unidad = r.dato, r.dato.unidad.lower()
     nombre = nombre_claro(r.serie)
     if clase(dato.unidad, r.serie.nombre) == "porcentaje":
@@ -266,6 +269,87 @@ def de_serie(r: Resultado) -> str:
             "así que no lo juzgo."
         )
     return f"{texto} {concluir(r.se_cumple, dice)}"
+
+
+def _de_cambio(r: Resultado) -> str:
+    """«Los precios de los alimentos subieron entre un 41 y un 44 % desde 2018»."""
+    c, dicho = r.cambio, r.dicho
+    inicio, fin = c.inicio[:4], _cuando(c.fin).removeprefix("en ")
+    bajo, alto = sorted((abs(c.bajo), abs(c.alto)))
+    if c.bajo < 0 < c.alto:
+        cuanto = f"cambió entre un {cifra(c.bajo)} % y un {cifra(c.alto)} %"
+    else:
+        verbo = "subió" if c.alto > 0 else "bajó"
+        a, b = cifra(bajo), cifra(alto)
+        cuanto = f"{verbo} un {b} %" if a == b else f"{verbo} entre un {a} % y un {b} %"
+    texto = f"Según el INE, entre {inicio} y {fin} el dato de {nombre_claro(r.serie)} {cuanto}"
+    if dicho.tramo:
+        texto = texto.replace(f"entre {inicio} y", f"entre {mes(c.inicio)} y", 1)
+    if cifra(bajo) != cifra(alto):
+        texto += f", según el momento de {inicio} desde el que se cuente"
+    antes = {"mas": "más de ", "menos": "menos de ", "igual": ""}[dicho.operador]
+    dentro = c.bajo <= dicho.valor <= c.alto or -c.alto <= dicho.valor <= -c.bajo
+    dice = Dice(f"habla de {antes}un {cifra(dicho.valor)} %", redondeo=not antes and not dentro)
+    if r.hace_poco:
+        return (
+            f"{texto}. La frase {dice.texto}. Con los datos de {mes(r.hace_poco)} sí se cumplía, "
+            "así que depende de cuándo se dijo y no la juzgo."
+        )
+    if r.incompleto:
+        return (
+            f"{texto}. La frase {dice.texto}. La serie no llega hasta hoy y los precios siguen "
+            "cambiando, así que no la juzgo."
+        )
+    return f"{texto}. {concluir(r.se_cumple, dice)}"
+
+
+def mes(periodo: str) -> str:
+    return _cuando(periodo).removeprefix("en ")
+
+
+def _de_cantidad(r: Resultado) -> str:
+    """«Entre 2018 y 2025 suman 8,9 millones» o «subió en 3,3 millones»."""
+    c, dicho = r.cambio, r.dicho
+    nombre = nombre_claro(r.serie)
+    inicio, fin = c.inicio[:4], _cuando(c.fin).removeprefix("en ")
+    if dicho.tramo:
+        inicio = mes(c.inicio)
+    en = lambda n: cifra(n) if dicho.unidad == "recuento" else con_unidad(n, "euros")  # noqa: E731
+    if c.cuenta == "suma":
+        texto = f"Según el INE, de {inicio} a {fin} el total de {nombre} suma {en(c.alto)}"
+        if inicio == fin:
+            texto = f"Según el INE, en {fin} el total de {nombre} suma {en(c.alto)}"
+        elif c.bajo != c.alto:
+            texto += f", o {en(c.bajo)} sin contar {inicio}"
+        if r.serie.codigo == LLEGADAS:
+            texto += " (incluye a españoles que vuelven y no resta a quienes se fueron)"
+        if c.empalme:
+            texto += f". Hasta {c.empalme} uso la estadística anterior del INE, con otro método"
+    else:
+        bajo, alto = c.bajo, c.alto
+        if bajo < 0 < alto:
+            cuanto = f"cambió entre {en(bajo)} y {en(alto)}"
+        else:
+            verbo = "subió" if alto > 0 else "bajó"
+            a, b = (en(x) for x in sorted((abs(bajo), abs(alto))))
+            cuanto = f"{verbo} en {b}" if a == b else f"{verbo} entre {a} y {b}"
+        texto = f"Según el INE, entre {inicio} y {fin} el dato de {nombre} {cuanto}"
+        if bajo != alto:
+            texto += ", según se compare el último dato o el año completo"
+    antes = {"mas": "más de ", "menos": "menos de ", "igual": ""}[dicho.operador]
+    dentro = c.bajo <= dicho.valor <= c.alto or -c.alto <= dicho.valor <= -c.bajo
+    dice = Dice(f"habla de {antes}{en(dicho.valor)}", redondeo=not antes and not dentro)
+    if r.incompleto:
+        return (
+            f"{texto}. La frase {dice.texto}. Falta contar lo que va desde entonces, y con eso "
+            "podría cumplirse, así que no lo juzgo."
+        )
+    if r.se_cumple is None:
+        return (
+            f"{texto}. La frase {dice.texto}: están tan lejos que seguramente no miden lo mismo, "
+            "así que no lo juzgo."
+        )
+    return f"{texto}. {concluir(r.se_cumple, dice)}"
 
 
 def _cuando(periodo: str) -> str:

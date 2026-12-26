@@ -22,8 +22,11 @@ from .series import (
     RELLENO,
     Dicho,
     Serie,
+    es_de_otro_origen,
+    es_de_otro_sexo,
     limpiar,
     misma_unidad,
+    no_es_el_cambio,
     nombre_unidad,
     sobrantes,
     solo_ventas,
@@ -32,6 +35,7 @@ from .series import (
 
 CONCEPTOS = DATOS / "conceptos_ine.jsonl.gz"
 MAX_VERSIONES = 8
+ANTIGUAS = 4
 NACIONAL = r"\b(?:total nacional|nacional|españa)\b"
 LOCAL = (
     r"municip|provinci|comunidad|autonóm|\bislas?\b|insular|comarca|distrit|secci|ciudad|capital"
@@ -156,7 +160,9 @@ def agrupar(por_tabla: Iterable[tuple[Tabla, list[Version]]]) -> list[Concepto]:
                 c.tabla = tabla.tabla  # el título más corto suele ser el más general
     for c in grupos.values():
         # Las tablas con número más alto son las más nuevas.
-        c.versiones = sorted(c.versiones, key=lambda v: -v.id_tabla)[:MAX_VERSIONES]
+        orden = sorted(c.versiones, key=lambda v: -v.id_tabla)
+        # Y las más viejas detrás: al abrir una serie nueva, solo ellas llegan a 2018.
+        c.versiones = orden[:MAX_VERSIONES] + orden[MAX_VERSIONES:][-ANTIGUAS:]
     return list(grupos.values())
 
 
@@ -191,14 +197,22 @@ def series_posibles(
 ) -> list[Serie]:
     """Las series que se enseñan al LLM. Las cifras y los años despistan: solo importa el tema."""
     tema = tema_de(consulta)
-    quiere_cambio = dicho.es_cambio and dicho.unidad == "porcentaje"
     series = [
-        c.serie(dicho.anio is not None)
+        c.serie(dicho.anio is not None and not dicho.periodo)
         for c in buscador.buscar(tema, 5 * k)
         if c.operacion not in PROYECCIONES
-        and bool(re.search(CAMBIO, c.versiones[0].nombre, re.I)) == quiere_cambio
+        and bool(re.search(CAMBIO, c.versiones[0].nombre, re.I)) == dicho.quiere_variacion
     ]
-    return solo_ventas(frase, [s for s in series if misma_unidad(s, dicho)])[:k]
+    # Antes de recortar: si no, las series de toda la población ocupan el sitio de las del grupo.
+    series = [
+        s
+        for s in series
+        if misma_unidad(s, dicho)
+        and not es_de_otro_origen(frase, s)
+        and not es_de_otro_sexo(frase, s)
+        and not no_es_el_cambio(frase, s)
+    ]
+    return solo_ventas(frase, series)[:k]
 
 
 def guardar(conceptos: list[Concepto], ruta: Path = CONCEPTOS) -> None:

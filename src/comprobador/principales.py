@@ -1,0 +1,342 @@
+"""Las series que más se citan cuando se comparan dos fechas.
+
+El buscador las pierde: el INE tiene decenas de tablas de ocupados y el total queda detrás de los
+detalles. Aquí van a mano y se ponen las primeras de la lista. No se saltan ningún control: el
+modelo las puede descartar y el usuario elige.
+"""
+
+import re
+
+from .buscar import Tabla
+from .series import Dicho, Serie
+
+IPC = ("IPC", "Índice de Precios de Consumo (IPC)")
+EPA = ("EPA", "Encuesta de Población Activa (EPA)")
+# Patrón, código, nombre, operación, tabla, su número y unidad.
+CONCRETAS = [
+    (
+        r"aliment|comida|la compra (?:ha|sub|cuesta)|cesta de la compra",
+        "IPC290811",
+        "Nacional. Alimentos. Índice.",
+        IPC,
+        "Índices por comunidades autónomas de subgrupos",
+        53458,
+        "Índice",
+    ),
+    (
+        r"\bluz\b|electricidad",
+        "IPC291483",
+        "Nacional. Electricidad. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"di[eé]sel|gas[oó]leo",
+        "IPC291535",
+        "Nacional. Gasóleo o diésel. Índice.",  # sin «diésel», el modelo no la reconoce
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\bhuevos?\b",
+        "IPC291439",
+        "Nacional. Huevos. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\bleche\b",
+        "IPC291643",
+        "Nacional. Leche entera. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\bpatatas?\b",
+        "IPC291715",
+        "Nacional. Patatas y otros tubérculos. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\blegumbres?\b",
+        "IPC291719",
+        "Nacional. Legumbres secas. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\blegumbres?\b",
+        "IPC291707",
+        "Nacional. Legumbres verdes, frescas o refrigeradas. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\bpan\b",
+        "IPC291595",
+        "Nacional. Pan y productos de panadería. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\bcafé\b",
+        "IPC291767",
+        "Nacional. Café y sucedáneos de café. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"\bgasolina\b",
+        "IPC291539",
+        "Nacional. Gasolina. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"gas natural",
+        "IPC291843",
+        "Nacional. Gas natural. Índice.",
+        IPC,
+        "Índices nacionales de subclases ECOICOP ver.2",
+        79184,
+        "Índice",
+    ),
+    (
+        r"viviend|\bpisos?\b|\bcasas?\b",
+        "IPV1209",
+        "Nacional. General. Índice.",
+        ("IPV", "Índice de Precios de la Vivienda (IPV)"),
+        "Índices por CCAA: general, vivienda nueva y de segunda mano",
+        79563,
+        "Índice",
+    ),
+    (
+        r"salari|sueldo",
+        "EAES417",
+        "Ambos sexos. Total. Dato base. Total Nacional. Salario medio bruto.",
+        ("EAES", "Encuesta Anual de Estructura Salarial"),
+        "Sexo y nacionalidad",
+        28202,
+        "Euros",
+    ),
+    (
+        r"ocupad[oa]s|\bempleos?\b|trabajadores|puestos de trabajo|gente trabajando",
+        "EPA395871",
+        "Ocupados. Total Nacional. Ambos sexos. Total. Valor absoluto.",
+        EPA,
+        "Ocupados por sexo y relación de parentesco con la persona de referencia",
+        65111,
+        "Personas",
+    ),
+    (
+        r"(?:\bvend|\bventas?\b|compraventa).*(?:viviend|\bpisos?\b|\bcasas?\b)"
+        r"|(?:viviend|\bpisos?\b|\bcasas?\b).*(?:\bvend|\bventas?\b|compraventa)",
+        "ETDP1826",
+        "Total Nacional. Viviendas. General. Compraventa. Número.",
+        ("ETDP", "Estadística de Transmisión de Derechos de la Propiedad"),
+        "Compraventa de viviendas según régimen y estado",
+        6150,
+        "Vivienda",
+    ),
+    (
+        r"^(?!.*(?:inter[eé]s|\btipos?\b|importe|cuota|eur[ií]bor|ejecuci)).*\bhipotecas\b",
+        "HPT34618",
+        "Viviendas. Número de hipotecas. Total Nacional. Base nueva. Mensual.",
+        ("HPT", "Estadística de Hipotecas"),
+        "Hipotecas constituidas sobre el total de fincas por naturaleza de la finca",
+        13896,
+        "Hipotecas",
+    ),
+    (
+        r"\bturistas\b(?! (?:nacional|español|residentes))",
+        "FREG651",
+        "Turistas extranjeros. Turista. Total Nacional.",
+        ("FR", "Estadística de Movimientos Turísticos en Fronteras (FRONTUR)"),
+        "Número de visitantes según tipología",
+        75721,
+        "Personas",
+    ),
+    (
+        r"\bpoblación (?:de españa |española |residente )?(?:ha |crec|aument|sub|baj)|habitantes"
+        r"|\bresidentes\b",
+        "ECP4961",
+        "Total Nacional. Población residente. Todas las edades. Total.",
+        ("ECP", "Estadística Continua de Población"),
+        "Población residente por fecha, sexo, grupo de edad y nacionalidad",
+        56936,
+        "Personas",
+    ),
+    (
+        r"parad[oa]s\b|desemplead|\bparo\b|desempleo",
+        "EPA425308",
+        "Parados. Total Nacional. Ambos sexos. Total. Valor absoluto.",
+        EPA,
+        "Parados por tiempo de búsqueda de empleo, sexo y según hayan o no trabajado antes",
+        65235,
+        "Personas",
+    ),
+]
+# Lo que se suma año a año: llegadas, nacionalidades, nacimientos y muertes.
+_LLEGAN = (
+    r"\b(?:entr(?:ad|[aoó]\b|aron)|lleg(?:ad|[aoó]\b|aron)|ven(?:id|ir)|vien|vin|met(?:id|i)|recib"
+    r"|acog|inmigraciones)"
+)
+_MIGRACION = ("EMCR", "Estadística de Migraciones y Cambios de Residencia")
+FLUJOS = [
+    (
+        "EM1770185",
+        "Inmigraciones procedentes del extranjero.",
+        "Inmigraciones procedentes del extranjero por año, sexo, edad, nacionalidad y nacimiento",
+        69688,
+        "EM1615436",
+    ),
+    (
+        "EM2258843",
+        "Saldo migratorio con el extranjero.",
+        "Saldos por año, sexo, nacionalidad y tipo de saldo",
+        69758,
+        "EM1622396",
+    ),
+]
+# Solo si la frase no habla de los precios de algo.
+GENERAL = (
+    r"\bprecios\b|\bipc\b|inflación|coste de la vida",
+    "IPC290751",
+    "Nacional. Índice general. Índice.",
+    IPC,
+    "Índice general nacional. Series desde enero de 1961",
+    24077,
+    "Índice",
+)
+# "Vivienda" aparece, pero no se habla de lo que cuesta comprarla.
+NO_ES_PRECIO = (
+    r"embarg|ejecuci|alquil|hipotec|constru|\bvend|\bventas?\b|\bcompraventa|turístic|vací|visad"
+    r"|oferta"
+)
+
+
+# Datos sueltos que el buscador no encuentra con las palabras de la calle, o solo en versión anual.
+_EPA_ORIGEN = "Tasas de paro por nacionalidad, sexo y comunidad autónoma"
+_PARO = "Tasa de paro de la población. Ambos sexos. Total Nacional."
+SUELTAS = [
+    (
+        r"(?=.*(?:\bparo\b|parad|desemple))(?=.*\bespañoles\b)",
+        ("EPA453102", "EPA668192"),
+        f"{_PARO} Española.",
+        EPA,
+        _EPA_ORIGEN,
+        65336,
+        "Porcentaje",
+    ),
+    (
+        r"(?=.*(?:\bparo\b|parad|desemple))(?=.*(?:\bextranjer[oa]s\b|\binmigrantes|\bmigrantes))",
+        ("EPA453103", "EPA668193"),
+        f"{_PARO} Extranjera: Total.",
+        EPA,
+        _EPA_ORIGEN,
+        65336,
+        "Porcentaje",
+    ),
+    (
+        r"\bvacantes\b|(?:puestos|empleos)\b.*(?:sin cubrir|no se cubren|vacíos|por cubrir)",
+        ("ETCL2925",),
+        "Puestos de trabajo vacantes. Total Nacional.",
+        ("ETCL", "Encuesta Trimestral de Coste Laboral (ETCL)"),
+        "Número de vacantes comunidad autónoma",
+        6064,
+        "Puestos",
+    ),
+]
+
+
+def sueltas(frase: str, dicho: Dicho) -> list[Serie]:
+    """Como `principales`, para frases con un solo dato."""
+    return [
+        Serie(
+            codigo=codigos[0],
+            nombre=nombre,
+            tabla=Tabla(operacion=op[0], nombre_operacion=op[1], tabla=tabla, ids=[n]),
+            unidad=unidad,
+            segura=True,
+        )
+        for patron, codigos, nombre, op, tabla, n, unidad in SUELTAS
+        if re.search(patron, frase.lower())
+        and (dicho.unidad == "porcentaje") == (unidad == "Porcentaje")
+        and not dicho.acumula
+        and not dicho.es_cambio
+    ]
+
+
+# Las otras copias de estas series: la misma cifra en otra tabla.
+REPETIDAS = {codigo for fila in SUELTAS for codigo in fila[1][1:]} | {
+    "FREG286",
+    "FREG337",
+    "ETDP3653",
+    "ETDP3337",
+}
+
+
+def principales(frase: str) -> list[Serie]:
+    t = frase.lower()
+    filas = [f for f in CONCRETAS if re.search(f[0], t)]
+    if re.search(NO_ES_PRECIO, t):
+        filas = [f for f in filas if f[1] != "IPV1209"]
+    elif not filas and re.search(GENERAL[0], t) and not re.search(r"precios? de(?:l| )", t):
+        filas = [GENERAL]
+    concretas = [
+        Serie(
+            codigo=codigo,
+            nombre=nombre,
+            tabla=Tabla(operacion=op[0], nombre_operacion=op[1], tabla=tabla, ids=[n]),
+            unidad=unidad,
+        )
+        for _, codigo, nombre, op, tabla, n, unidad in filas
+    ]
+    return concretas + (_llegadas() if _llegan_personas(t) else [])
+
+
+def _llegan_personas(t: str) -> bool:
+    return bool(
+        re.search(_LLEGAN, t)
+        and re.search(r"person|inmigr|extranjer|migrant|gente", t)
+        and not re.search(r"turis|visitant|viajer|irregular|ilegal|patera|ceuta|melilla", t)
+    )
+
+
+def _llegadas() -> list[Serie]:
+    """Las llegadas y el saldo: son cifras muy distintas y las frases no suelen decir cuál usan."""
+    return [
+        Serie(
+            codigo=codigo,
+            nombre=nombre,
+            tabla=Tabla(
+                operacion=_MIGRACION[0], nombre_operacion=_MIGRACION[1], tabla=tabla, ids=[n]
+            ),
+            anual=True,
+            unidad="Migraciones",
+            segura=True,
+            anterior=anterior,
+        )
+        for codigo, nombre, tabla, n, anterior in FLUJOS
+    ]

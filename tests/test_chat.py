@@ -251,3 +251,20 @@ def test_lecturas_problematicas_del_modelo(texto, leido, esperado, datos):
     base = {"pais": "ES", "anio": 2025}
     f = quitar_inventos(ficha(**(base | leido)), texto)
     assert juzgar(f, datos).veredicto == esperado
+
+
+@pytest.mark.parametrize(
+    "texto, indicador, esperado",
+    [
+        ("La ocupación es el 0,057 de todo el parque de viviendas", "vivienda", "otro"),
+        ("El 14 % de las viviendas de España está vacío", "vivienda", "otro"),
+        ("La economía digital pesa un 26 % en España", "pib", "otro"),
+        ("Los precios de los hoteles crecieron un 6 % en 2025", "inflacion", "otro"),
+        ("La vivienda subió un 12,7 % en 2025, frente al 5,5 % de la UE", "vivienda", "vivienda"),
+        ("La vivienda está un 12 % más cara que hace un año", "vivienda", "vivienda"),
+        ("La economía alemana entró en números rojos en 2023", "pib", "pib"),
+        ("Los precios de España subieron un 2,7 % en 2025", "inflacion", "inflacion"),
+    ],
+)
+def test_las_reglas_fijas_solo_juzgan_variaciones(texto, indicador, esperado):
+    assert quitar_inventos(ficha(indicador=indicador), texto).indicador == esperado

@@ -34,6 +34,8 @@ OPERADORES = {
 # El PIB se revisa durante años. Si la cifra se queda a menos de estos puntos del dato actual, pudo
 # ser cierta al publicarse: no se llama falsa. Es un criterio prudente, no un dato oficial.
 MARGEN_REVISION = {"anual": Decimal("1.0"), "trimestral": Decimal("0.5")}
+# El INE adelanta el IPC a fin de mes y lo corrige dos semanas después: puede cambiar una décima.
+MARGEN_ADELANTO = Decimal("0.1")
 # Temas sin serie propia que sí se pueden buscar en las tablas del INE.
 CON_TABLAS = {"salarios o pensiones", "un grupo de población", "un tipo de vivienda"}
 SENTIDOS = {"mayor": Operador.MAYOR, "menor": Operador.MENOR, "igual": Operador.APROX}
@@ -45,7 +47,7 @@ class Mensaje(BaseModel):
 
 
 class Respuesta(BaseModel):
-    tipo: Literal["pregunta", "veredicto", "confirmar"]
+    tipo: Literal["pregunta", "veredicto", "confirmar", "partes"]
     texto: str
     veredicto: Veredicto | None = None
     posible_revision: bool = False
@@ -53,7 +55,7 @@ class Respuesta(BaseModel):
     supuestos: list[str] = []
     fuentes: list[dict[str, str]] = []
     pasos: list[str] = []
-    opciones: list[str] = []  # series entre las que elegir
+    opciones: list[str] = []  # series entre las que elegir, o las partes de la frase
     hilo: str | None = None  # comprobación que espera esa elección
     dato: float | None = None  # el valor oficial de la serie elegida por el agente
 
@@ -110,12 +112,29 @@ def con_serie(r: Resultado) -> Respuesta:
         veredicto=veredicto,
         texto=redactar.de_serie(r),
         dato=float(dato.valor),
-        cuenta=f"{serie.nombre} {dato.periodo}: {valor} ({dato.unidad.lower()})",
+        cuenta=_operacion(r) or f"{serie.nombre} {dato.periodo}: {valor} ({dato.unidad.lower()})",
         supuestos=["Has elegido tú la serie."],
         fuentes=[
             {"nombre": f"INE, {serie.tabla.tabla} ({serie.codigo})", "url": serie.url},
             {"nombre": f"Tabla completa: {serie.tabla.nombre_operacion}", "url": serie.tabla.url},
         ],
+    )
+
+
+def _operacion(r: Resultado) -> str:
+    """La cuenta que da el cambio entre dos fechas."""
+    if not (c := r.cambio):
+        return ""
+    a, b = redactar.cifra(c.valor_inicio), redactar.cifra(c.valor_fin)
+    if c.cuenta == "suma":
+        que = "" if "-" in c.fin else "los años "
+        return f"{r.serie.nombre} Suma de {que}{c.inicio} a {c.fin} = {redactar.cifra(c.alto)}"
+    if c.cuenta == "diferencia":
+        total = redactar.cifra(c.valor_fin - c.valor_inicio)
+        return f"{r.serie.nombre} De {c.inicio} a {c.fin}: {b} − {a} = {total}"
+    return (
+        f"{r.serie.nombre} De {c.inicio} a {c.fin}: "
+        f"({b} / {a} − 1) × 100 = {redactar.cifra(r.dato.valor)} %"
     )
 
 
@@ -256,6 +275,17 @@ def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
                 supuestos=supuestos,
                 fuentes=fuentes,
             )
+    if not ok and f.indicador == "inflacion" and not relacion and inicial is None:
+        if duda := _duda_del_ipc(f, n, resultados[0], datos):
+            return Respuesta(
+                tipo="veredicto",
+                veredicto=Veredicto.NO_COMPROBABLE,
+                posible_revision=True,
+                texto=f"{_redactar(buenos).replace('no se cumple', 'no coincide')} {duda}",
+                cuenta="; ".join(r.cuenta for r in buenos),
+                supuestos=supuestos,
+                fuentes=fuentes,
+            )
     return Respuesta(
         tipo="veredicto",
         veredicto=Veredicto.CORRECTO if ok else Veredicto.FALSO,
@@ -264,6 +294,21 @@ def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
         supuestos=supuestos,
         fuentes=fuentes,
     )
+
+
+def _duda_del_ipc(f: FichaRevisada, n: Decimal, r: "Cuenta", datos: Instantanea) -> str:
+    """Por qué una cifra del IPC que no cuadra podría no ser falsa. Vacío si no hay motivo."""
+    punto = r.puntos[0]
+    if not (punto.periodo or "").startswith("M"):
+        return ""
+    if abs(datos.dato(r.indicador, punto) - n) <= MARGEN_ADELANTO:
+        return (
+            "Pero solo hay una décima de diferencia: el INE adelanta el dato a fin de mes y luego "
+            "lo corrige, y no guardo el adelanto."
+        )
+    if f.periodo and f.variacion is None and abs(n) < 2:
+        return "Pero la frase puede hablar de lo que cambió solo ese mes, y ese dato no lo tengo."
+    return ""
 
 
 Opcion = tuple[Indicador, Punto, str]

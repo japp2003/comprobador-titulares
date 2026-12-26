@@ -9,13 +9,13 @@ no está en el glosario se queda como lo escribe el INE.
 
 import re
 
-from .series import Serie, limpiar, trozos
+from .series import Cambio, Dato, Dicho, Serie, limpiar, trozos
 
 # Trozos del nombre: lo que se busca y cómo se dice. Vacío: no aporta nada a quien lee.
 GLOSARIO = [
     (r"viajeros transportados|lugar de residencia( de la madre)?|lugar de celebración", ""),
     (r"dato|general|todos|todas las ocupaciones|valor total", ""),
-    (r"porcentaje|media|total fincas|eurostat|incoados", ""),
+    (r"porcentaje|índice|media|media anual|total fincas|eurostat|incoados", ""),
     (r"poblaci[oó]n de 16 y más años|entre personas de distinto sexo", ""),
     (r"indicadores de crecimiento y estructura de la población", ""),
     (r"total de viajeros", "viajeros en todos los transportes"),
@@ -66,12 +66,14 @@ GLOSARIO = [
     (r"flujo de emigraciones con destino el extranjero", "salidas al extranjero"),
     (r"emigraciones con destino al extranjero", "salidas al extranjero"),
     (r"inmigraciones procedentes del extranjero", "llegadas desde el extranjero"),
+    (r"saldo (?:migratorio con el extranjero|exterior)", "llegadas menos salidas al extranjero"),
     (r"matrimonio[;,]? mismo y distinto sexo", "matrimonios"),
     (r"matrimonio diferente sexo", "matrimonios entre hombre y mujer"),
     (r"poblacion|población", "habitantes"),
 ]
 # Cambian según la operación: en los nacimientos, «Española» es la madre.
 PROPIOS = {
+    "EAES": [(r"media", "salario medio")],
     "MNPN": [
         (r"española", "de madre española"),
         (r"extranjera.*", "de madre extranjera"),
@@ -89,6 +91,7 @@ ANTES = {
     "ANES": "nacionalidades españolas concedidas, ",
     "IPV": "precio de la vivienda, ",
     "IPC": "precios de consumo, ",
+    "IPVA": "precio del alquiler, ",
 }
 DESPUES = {
     "EOH": " en hoteles",
@@ -140,6 +143,8 @@ def nombre_claro(serie: Serie) -> str:
     nombre = re.sub(r"\b[IVXL]+\.(?=\S)", "", limpiar(nombre))
     nombre = re.sub(r"^\d+\. ", "", nombre)
     partes = list(dict.fromkeys(p for t in trozos(nombre) if (p := _claro(t, operacion))))
+    if not partes and operacion in ("IPV", "IPC", "IPVA"):
+        return ANTES[operacion].strip(", ")
     if not partes:
         return _de_la_tabla(serie.tabla.tabla)
     # «Española. Nacimiento» -> «nacimientos de madre española».
@@ -150,8 +155,28 @@ def nombre_claro(serie: Serie) -> str:
     return ANTES.get(operacion, "") + texto + DESPUES.get(operacion, "")
 
 
-def describir(serie: Serie) -> str:
-    """Lo que se enseña al dar a elegir: el nombre claro y de dónde sale."""
+def describir(
+    serie: Serie,
+    dato: Dato | None = None,
+    cambio: Cambio | None = None,
+    dicho: Dicho | None = None,
+) -> str:
+    """Lo que se enseña al dar a elegir: el nombre claro, de qué año es y de dónde sale."""
     nombre = nombre_claro(serie)
     partes = (nombre[:1].upper() + nombre[1:], serie.tabla.tabla, serie.tabla.nombre_operacion)
+    if dato:  # el año sí, la cifra no: el usuario elegiría la que cuadra
+        cuando = re.search(r"[0-9]{4}", dato.periodo)[0]
+        if dicho and dicho.periodo:
+            from .redactar import mes  # redactar importa este módulo
+
+            cuando = mes(dato.periodo)
+        partes = (partes[0], f"Dato de {cuando}".replace("de el ", "del "), *partes[1:])
+    if cambio:
+        inicio, fin = cambio.inicio[:4], cambio.fin[:4]
+        if inicio == fin and "-" in cambio.fin or dicho and dicho.tramo:
+            from .redactar import mes  # redactar importa este módulo
+
+            inicio, fin = mes(cambio.inicio), mes(cambio.fin)
+        tramo = f"De {inicio} a {fin}".replace("De el ", "Del ").replace(" a el ", " al ")
+        partes = (partes[0], tramo, *partes[2:])
     return " | ".join(p.strip(". ") for p in partes)

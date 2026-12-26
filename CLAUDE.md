@@ -48,8 +48,15 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `src/comprobador/agente.py` | Grafo de LangGraph: reintenta la búsqueda y da a elegir entre hasta 3 series |
 | `src/comprobador/series.py` | Elige la serie con el LLM, lee el dato del INE y hace la cuenta |
 | `datos/series.jsonl`, `scripts/evaluar_series.py` | 172 frases con cifra y su valor oficial; mide el agente |
+| `datos/frases_reales.jsonl`, `frases_reales_2.jsonl`, `scripts/evaluar_reales.py` | 41 frases del 29N y un titular; 33 de Newtral. Con su verificación enlazada; ya usadas |
+| `datos/frases_reales_3.jsonl` | 36 frases: 17 titulares, 16 de políticos y 3 virales. Ya usadas (2026-12-23) |
+| `datos/frases_reales_4.jsonl` | 24 titulares con meses o trimestres. Ya usados (2026-12-24) |
 | `datos/busqueda.jsonl` | 45 frases con su tabla: 22 de ajuste y 23 reservadas para la medida final |
 | `scripts/crear_catalogo.py`, `evaluar_busqueda.py` | Rehace el catálogo; mide el buscador |
+| `src/comprobador/principales.py` | Las 8 series más citadas, a mano, para comparar dos fechas |
+| `src/comprobador/organismos.py` | Lista a mano de lo que no publica el INE y quién lo publica |
+| `src/comprobador/letras.py` | "Tres millones y medio" -> "3,5 millones", por código |
+| `src/comprobador/partir.py` | El LLM separa las frases con varias cifras; el código comprueba que no cambien |
 | `src/comprobador/verificar.py` | Comprueba la afirmación y enseña la cuenta |
 | `src/comprobador/evaluar.py` | Acierto, IC de Wilson, F1 y confusión |
 | `datos/eurostat.json` | 11 series anuales congeladas, 2019-2025 |
@@ -97,7 +104,53 @@ python -m comprobador E03 E21
 17. **MCP por stdio y con el agente dentro**, no solo la lectura de datos: así las reglas son las mismas. La
    elección de la persona aquí solo se pide en la descripción; el código no puede exigirla.
 
+18. **Vivienda y PIB son variaciones:** la regla fija exige una palabra de cambio (`CAMBIO`). Sin año en la frase, se
+   descarta la serie con el último dato de hace más de tres (`ANTIGUEDAD`): mejor callar que un falso viejo.
+
+19. **"Desde 2018" da un intervalo, no un número** (`leer_cambio`): precios desde cada mes de 2018; empleo, mismo trimestre y
+   año completo; lo que se suma, años completos. Es verdadero si la cifra cae dentro. Tasas, no: es ambiguo.
+20. **El catálogo guarda las 8 versiones más nuevas de cada cifra y las 4 más viejas:** el INE abrió series de la EPA
+   que empiezan en 2026 y sin las viejas no se llega a 2018.
+
+21. **Las frases con varias cifras las separa el LLM y las vigila el código** (`fiables`). Se enseñan las partes y el usuario
+   elige: así ve si la separación es fiel. Si no pasa el control, no se juzga.
+22. **"Ha subido un 43 %" sin fecha se pregunta:** antes se comparaba con el último año y salía falso.
+23. **El paro de españoles o extranjeros no se juzga con la tasa total:** se pregunta (`POR_ORIGEN`). Con extranjeros se
+   quitan antes de elegir las series que no los nombran; con españoles se deja la total, porque puede querer decir todos.
+
+24. **Lo que se suma se suma y lo que se mide en un momento se resta** (`Dicho.cuenta`): llegadas, por años completos;
+   ocupados, la diferencia. Con migraciones se ofrecen llegadas y saldo. Si falta el año en curso, no juzga (`incompleto`).
+25. **Lo que publica otro organismo lo decide una lista, no el LLM** (`organismos.py`): confunde desahucio con ejecución
+   hipotecaria. Lo que va detrás de «tras» o «pese a» es contexto y no cuenta.
+26. **Una décima en el IPC de un mes no es «falso»** (`MARGEN_ADELANTO`): el INE publica un adelanto y luego lo corrige.
+27. **Comparar dos grupos no se juzga** («ellas ganan un 16 % menos»): un solo dato no lo mide.
+28. **Juzga con los datos de hoy**, no con los de la fecha de la frase. En precios, si se cumplía hace uno o dos meses, no
+   juzga (`hace_poco`). Lo demás está sin resolver y dicho en el README.
+29. **Sin lugar en la frase, solo series nacionales** (`es_de_otro_lugar`), y las peticiones al INE se repiten una vez.
+
+30. **Meses y trimestres** (`Dicho.periodo`, `Dicho.tramo`): los meses se suman y los trimestres se restan. Sin año, pregunta.
+   Si no hay serie de la variación, la calcula con la cantidad (`como_cambio`). Si solo hay serie anual, busca su gemela mensual.
+31. **Si el buscador no encuentra serie, el resultado es «no comprobable»**, nunca el veredicto de la regla fija.
+32. **El coeficiente de variación no se ofrece nunca** (es el error de la encuesta); la variación mensual, solo si la frase la dice.
+
 ## Pendiente antes de seguir
+
+- [ ] Cuarta medida (2026-12-24), 24 titulares con meses o trimestres: 5 bien, 1 a medias, 11 callados y 7 mal. Arreglos
+      hechos después, sin medir con frases nuevas. Falta: dos cifras del mismo dato («41.626 hipotecas, un 19,6 % menos»),
+      comercio minorista (el INE da cuatro versiones) y ejecuciones hipotecarias.
+- [ ] iCloud retiró del disco archivos del proyecto el 2026-12-24 y todo se paró. El autor debe sacar la carpeta del Escritorio.
+
+- [ ] Tercera medida (2026-12-23): resuelve 3 de las 24 que tiene el INE y se calla en 10 de 12 de las demás. Arreglos hechos
+      después, sin medir con frases nuevas. Los cambios entre trimestres y las sumas de meses
+      están hechos. Falta: variación anual de viviendas turísticas y comparar grupos.
+
+- [ ] Segunda medida con frases reales (`frases_reales_2.jsonl`, 33, ya usadas, 2026-12-23): resuelve 1 de las 13 que
+      tiene el INE y se calla en 17 de 20 de las demás. Después se corrigieron los números en letra y el grupo del que
+      se habla (sin medir con frases nuevas). Falta: sumas y diferencias entre años ("han entrado ocho millones").
+
+- [ ] Frases reales (2026-12-23): de 41, solo 3 se resuelven con un dato del INE; 8 piden comparar fechas o
+      países y 30 son de otro organismo. Fallos: R15 (regla fija de vivienda juzga otra cosa), series
+      acabadas (salario de 2022) y frases con varias cifras. Los dos primeros, corregidos después de medir.
 
 - [ ] Falta `.github/workflows/ci.yml`: no se pudo copiar a esta carpeta. Propón al autor uno que
       ejecute `ruff check .` y `pytest -q` en cada push, y créalo si lo aprueba.

@@ -51,7 +51,7 @@ class Opcion(BaseModel):
 
 
 class Comprobacion(BaseModel):
-    estado: Literal["veredicto", "elegir_serie", "falta_informacion"]
+    estado: Literal["veredicto", "elegir_serie", "falta_informacion", "varias_cifras"]
     texto: str
     veredicto: str | None = None
     supuestos: list[str] = []
@@ -105,6 +105,7 @@ def _comprobacion(r: Respuesta) -> Comprobacion:
         "veredicto": "veredicto",
         "confirmar": "elegir_serie",
         "pregunta": "falta_informacion",
+        "partes": "varias_cifras",
     }
     return Comprobacion(
         estado=estados[r.tipo],
@@ -119,7 +120,9 @@ def _comprobacion(r: Respuesta) -> Comprobacion:
 
 @servidor.tool(title="Comprobar una frase", annotations=SOLO_LEE)
 def comprobar_frase(
-    frase: Annotated[str, Field(min_length=3, max_length=500, description="Con una sola cifra")],
+    frase: Annotated[
+        str, Field(min_length=3, max_length=500, description="Tal como se dijo, con su cifra")
+    ],
 ) -> Comprobacion:
     """Comprueba si una frase con una cifra sobre España es cierta. Tarda hasta un minuto.
 
@@ -128,6 +131,7 @@ def comprobar_frase(
     - elegir_serie: enseña las opciones a la persona, espera a que elija y llama a
       confirmar_serie. No elijas por ella: varias se parecen y miden cosas distintas.
     - falta_informacion: pregunta lo que falta y repite la llamada con la frase completa.
+    - varias_cifras: `opciones` son las partes de la frase. Llama a esta herramienta con cada una.
     """
     mensajes = [Mensaje(de="usuario", texto=frase)]
     try:

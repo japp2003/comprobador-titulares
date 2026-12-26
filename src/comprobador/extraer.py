@@ -9,6 +9,7 @@ import httpx
 from pydantic import BaseModel, BeforeValidator, WithJsonSchema
 
 from .buscar import palabras
+from .letras import a_cifras
 from .vocabulario import VOCABULARIO
 
 OLLAMA = "http://127.0.0.1:11434/api/chat"
@@ -159,7 +160,7 @@ DEMOGRAFIA = {
     "nacimientos",
     "defunciones",
 }
-ESCALAS = {"mil": 1000, "millón": 10**6, "millon": 10**6, "millones": 10**6}
+ESCALAS = {"mil millones": 10**9, "mil": 1000, "millón": 10**6, "millon": 10**6, "millones": 10**6}
 
 
 def normalizar(texto: str) -> str:
@@ -168,13 +169,18 @@ def normalizar(texto: str) -> str:
     def escala(m):
         return f"{(Decimal(m[1].replace(',', '.')) * ESCALAS[m[2].lower()]).normalize():f}"
 
-    t = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m[1].replace(".", ""), texto)
-    t = re.sub(r"\bmedio millón\b", "500000", t, flags=re.I)
-    t = re.sub(r"\bun millón y medio\b", "1500000", t, flags=re.I)
-    t = re.sub(r"\bun millón\b", "1000000", t, flags=re.I)
-    return re.sub(r"(\d+(?:,\d+)?) (mil|mill[oó]n|millones)\b", escala, t, flags=re.I)
+    t = a_cifras(texto)
+    t = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m[1].replace(".", ""), t)
+    # "En el año 18" es 2018.
+    t = re.sub(r"\b(el año) ([0-2]\d)\b(?![.,]?\d)", r"\1 20\2", t, flags=re.I)
+    return re.sub(r"(\d+(?:,\d+)?) (mil millones|mil|mill[oó]n|millones)\b", escala, t, flags=re.I)
 
 
+VARIOS_ANIOS = "varios años acumulados"
+LUGARES = (
+    r"andaluc|aragón|asturias|balear|canarias|cantabria|castilla|catalu|extremadura|galicia|madrid"
+    r"|murcia|navarra|país vasco|euskadi|rioja|valencia|barcelona|sevilla|málaga|zaragoza|bilbao"
+)
 DETALLES = {
     "una tendencia o un récord": r"\blleva\b|consecutiv|encaden|récord|históric[oa]s?\b|nunca",
     "entradas irregulares, que publica Interior y todavía no tengo": r"irregular|pateras?\b|cayuco"
@@ -183,7 +189,7 @@ DETALLES = {
     r"\b.{0,40}\bdesde\b",
     "el precio medio, que no es lo que mide el índice del INE": r"precio medio|metro cuadrado",
     "salarios o pensiones": r"salari|sueldo|pension|\bsmi\b|poder adquisitivo",
-    "varios años acumulados": r"últim[oa]s (?!doce|12)\w+ (?:años|décadas)|\w+ últimos años"
+    VARIOS_ANIOS: r"últim[oa]s (?!doce|12)\w+ (?:años|décadas)|\w+ últimos años"
     r"|legislatura|última década",
     "una clasificación de países": r"(?:el|la|los) (?:país |economía )?(?:con|que) más .*"
     r"(?:europa|\bue\b|mundo)",
@@ -194,9 +200,7 @@ DETALLES = {
     "el PIB por habitante": r"per cápita|por habitante",
     "un tipo de vivienda": r"alquiler|vivienda nueva|obra nueva|segunda mano|vivienda usada",
     "varios meses o una variación mensual": r"\bmeses\b|\bmensual|semestre",
-    "una región o ciudad": r"andaluc|aragón|asturias|balear|canarias|cantabria|castilla|catalu"
-    r"|extremadura|galicia|madrid|murcia|navarra|país vasco|euskadi|rioja|valencia|barcelona"
-    r"|sevilla|málaga|zaragoza|bilbao|berlín|parís|provincia|comunidad autónoma|ciudad",
+    "una región o ciudad": rf"{LUGARES}|berlín|parís|provincia|comunidad autónoma|ciudad",
 }
 
 
@@ -228,17 +232,33 @@ _PERSONAS = (
     r"|fin de mes|hijos|gasta|trabaj|ocupad|empleo|en contra|a favor|nacionalidad española"
 )
 OTRA_COSA = {
-    "pib": r"(?:%|por ciento) del (?:pib|producto)|\bgast[aeo]|deuda|déficit|presión fiscal",
+    "pib": r"(?:%|por ciento) del (?:pib|producto)|\bgast[aeo]|deuda|déficit|presión fiscal"
+    r"|economía (?:digital|sumergida|social|circular|verde|azul|colaborativa)",
+    "inflacion": r"\bsus (?:precios|tarifas)"
+    r"|precios? del? (?!consumo|españa|alemania|francia|la (?:ue|unión|euro|zona))",
     "vivienda": r"hipotec|turístic|ejecuci|desahuc|públic|vend|ventas?\b|compraventa|se compr"
-    r"|constru|entrega",
+    r"|constru|entrega|embarg",
     "poblacion": _PERSONAS,
     "extranjeros": _PERSONAS,
     "inmigracion": _PERSONAS,
 }
 
 
+# Las series de vivienda y PIB son variaciones: sin una de estas palabras, la frase mide otra cosa.
+CAMBIO = (
+    r"\b(?:sub[aeií]|aument|crec|encarec|increment|dispar|escal|repunt|elev|trep|acelera|avanz"
+    r"|baj[aóeo]|ca[eyí]|descen|reduj|reduc|abarat|disminu|contra[eijy]|desplom|hund|retroce|moder"
+    r"|caros?\b|caras?\b|barat|estanc|mantien|mantuv|variaci|revaloriz|recesi|números rojos"
+    r"|rebot|remont|anot)"
+)
+
+
 def _dice_algo_mas(t: str) -> bool:
     return bool(set(palabras(t)) - VOCABULARIO)
+
+
+# "Un 15 % de españoles en paro" no es la tasa de todos: hay que preguntar.
+POR_ORIGEN = r"\bespañoles\b|\bextranjer[oa]s?\b|inmigra|\bmigrantes|comunitari[oa]s"
 
 
 def _mide_otra_cosa(tema: str, t: str) -> bool:
@@ -247,7 +267,14 @@ def _mide_otra_cosa(tema: str, t: str) -> bool:
     if tema in OTRA_COSA and re.search(OTRA_COSA[tema], t):
         return True
     pct = re.search(r"%|por ciento|puntos", t)
+    if tema in ("vivienda", "pib") and not re.search(CAMBIO, t):
+        return True
     if tema in ("vivienda", "pib", "inflacion"):
+        # "El 14 % de las viviendas...", "el 45 % del crecimiento...": es una parte de algo.
+        if re.search(
+            r"(?:%|por ciento) (?:del|de (?:la|las|los)) (?!ue\b|unión|euro|zona|media)", t
+        ):
+            return True
         # Estas series son variaciones: una cifra grande sin % es otra medida.
         sin_anios = re.sub(r"\b(?:19|20)\d\d\b", " ", t)
         return not pct and any(int(x) > 100 for x in re.findall(r"\d+", sin_anios))
@@ -385,7 +412,8 @@ def quitar_inventos(ficha: Ficha, texto: str) -> FichaRevisada:
             or bool(negativa)
             or (tema == "inflacion" and "inflaci" not in t),
             "es_caida": bool(baja),
-            "detalle": next((d for d, r in DETALLES.items() if re.search(r, t)), None),
+            "detalle": next((d for d, r in DETALLES.items() if re.search(r, t)), None)
+            or ("un grupo de población" if tema == "paro" and re.search(POR_ORIGEN, t) else None),
             "sobra_texto": bool(
                 len(periodos) > 1
                 or numeros.keys() - usados

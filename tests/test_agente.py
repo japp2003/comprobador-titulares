@@ -133,6 +133,7 @@ def test_pregunta_por_la_serie_sin_dar_el_dato():
     r = preguntar(agente)
     assert r.tipo == "confirmar" and r.veredicto is None and r.dato is None
     assert "Tabla 2" in r.opciones[0]
+    assert "Dato de 2025" in r.opciones[0]
     assert "640" not in " ".join([r.texto, *r.opciones, *r.pasos])
     assert agente.confirmar(r.hilo, 1).veredicto == "falso"
 
@@ -207,3 +208,19 @@ def test_pone_primero_la_mas_parecida_y_no_la_que_cuadra():
     r = preguntar(agente)
     assert "Tabla 2" in r.opciones[0]
     assert agente.confirmar(r.hilo, 1).veredicto == "falso"
+
+
+def test_un_cambio_de_varios_anios_va_al_buscador_aunque_haya_regla_fija():
+    agente, buscador, _ = montar({"S1": 500}, lambda s: [])
+    campos = dict.fromkeys(Ficha.model_fields) | {
+        "indicador": "vivienda",
+        "forma": "nivel",
+        "precision": "exacta",
+        "pais": "ES",
+    }
+    agente.lector = lambda _: Ficha(**campos)
+    preguntar(agente, "La vivienda ha subido un 50 % en los últimos ocho años")
+    assert buscador.consultas
+    buscador.consultas.clear()
+    r = preguntar(agente, "La vivienda ha subido un 50 % en Alemania desde 2018")
+    assert not buscador.consultas and r.veredicto == "no_comprobable"
