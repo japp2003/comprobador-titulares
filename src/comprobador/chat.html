@@ -109,7 +109,7 @@ function pintar(caja, d) {
   if (d.tipo === "confirmar") {
     const fila = document.createElement("div");
     fila.className = "opciones"; caja.append(fila);
-    [...d.opciones, "Ninguna"].forEach((texto, i) => {
+    [...d.opciones, d.rechazo].forEach((texto, i) => {
       const b = document.createElement("button");
       b.type = "button"; fila.append(b);
       // Cada opción llega como «serie | año | tabla | operación».
@@ -117,7 +117,7 @@ function pintar(caja, d) {
       const nombre = document.createElement("b"); nombre.textContent = serie; b.append(nombre);
       if (resto.length) {
         const de = document.createElement("small"); de.textContent = resto.join(" · "); b.append(de);
-      } else if (texto === "Ninguna") b.className = "ninguna";
+      } else if (texto === d.rechazo) b.className = "ninguna";
       b.addEventListener("click", () => {
         if (boton.disabled) return;
         fila.remove(); parrafo(burbuja("usuario"), serie);

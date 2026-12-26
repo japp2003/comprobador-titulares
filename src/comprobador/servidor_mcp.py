@@ -5,9 +5,9 @@
 Habla por la entrada y la salida estándar, así que solo lo usa el programa que lo arranca y no abre
 ningún puerto. Por eso mismo, aquí no se puede usar print().
 
-Las mismas reglas que en el chat: la cuenta la hace el código, y una serie encontrada por el agente
-no se juzga hasta que la persona la elige. Lo segundo aquí solo se puede pedir: el asistente podría
-elegir por su cuenta.
+Las mismas reglas que en el chat: la cuenta la hace el código, y una serie, fija o encontrada,
+no se juzga hasta que la persona la confirma. Lo segundo aquí solo se puede pedir: el asistente
+podría elegir por su cuenta.
 """
 
 from datetime import date
@@ -22,6 +22,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import arranque
+from . import chat as reglas
 from .chat import Mensaje, Respuesta, responder
 from .conceptos import Concepto, cargar, tema_de, unir
 from .extraer import ModeloNoDisponible
@@ -135,7 +136,8 @@ def comprobar_frase(
     Según `estado`:
     - veredicto: ya está. Da el texto y la fuente.
     - elegir_serie: enseña las opciones a la persona, espera a que elija y llama a
-      confirmar_serie. No elijas por ella: varias se parecen y miden cosas distintas.
+      confirmar_serie, también si solo hay una. No elijas por ella: varias se parecen y miden
+      cosas distintas.
     - falta_informacion: pregunta lo que falta y repite la llamada con la frase completa.
     - varias_cifras: `opciones` son las partes de la frase. Llama a esta herramienta con cada una.
     """
@@ -159,11 +161,8 @@ def confirmar_serie(
     opcion: Annotated[int, Field(ge=0, description="El número elegido; 0 si no sirve ninguna")],
 ) -> Comprobacion:
     """Termina una comprobación con la serie que ha elegido la persona."""
-    a = agente()
     try:
-        if a is None:
-            raise KeyError(comprobacion)
-        return _comprobacion(a.confirmar(comprobacion, opcion))
+        return _comprobacion((agente() or reglas).confirmar(comprobacion, opcion))
     except KeyError as e:
         raise ToolError(
             "Esa comprobación ya no existe o la opción no es válida. Llama a comprobar_frase."

@@ -1,6 +1,7 @@
 """El recorrido completo como un grafo de LangGraph.
 
-    leer → reglas ─┬→ fin                       (hay serie fija, o hay que preguntar)
+    leer → reglas ─┬→ fin                       (hay que preguntar o no se puede juzgar)
+                   ├→ entender → fin o buscar   (hay serie fija: se confirma antes de juzgar)
                    ├→ partir → fin              (varias cifras: se enseñan por separado)
                    ├→ proponer → fin            (no hay una cifra que comprobar)
                    └→ reescribir → buscar → elegir → comparar → confirmar → fin
@@ -11,7 +12,9 @@ Busca a la vez tablas, con las palabras de la frase, y cifras concretas, con té
 estadístico. Si ninguna serie sirve, vuelve atrás y cruza las consultas, sin repetir las que
 descartó.
 
-Dos frenos contra los veredictos con series equivocadas:
+Tres frenos contra los veredictos con series equivocadas:
+- Ningún veredicto sale sin confirmar. En `entender` se enseña qué se va a comparar cuando la serie
+  es fija: en la décima medida, 3 de los 7 veredictos dados sin preguntar estaban mal.
 - En `confirmar` el grafo se para y el usuario elige entre hasta tres series, sin ver el dato para
   no influirle. En la medida con frases nuevas, 7 de los 17 veredictos dados
   sin preguntar usaban otra serie.
@@ -34,12 +37,14 @@ from langgraph.types import Command, interrupt
 from .buscar import Buscador, Tabla
 from .chat import (
     CON_TABLAS,
+    NO_ES_ESO,
     Mensaje,
     Respuesta,
     con_fecha,
     con_serie,
     con_tablas,
     juzgar,
+    pedir_confirmacion,
     preparar,
 )
 from .conceptos import BuscadorConceptos, con_versiones, series_posibles, unir
@@ -62,7 +67,7 @@ from .nombres import describir, nombre_claro
 from .organismos import FUERA, de_otro
 from .partir import RECORD as RECORD_FINAL
 from .partir import con_la_fecha, fiables, mismo_dato, partir
-from .principales import REPETIDAS, principales, sueltas
+from .principales import REPETIDAS, general, principales, sueltas
 from .series import (
     ANIO_SUELTO,
     INE,
@@ -209,7 +214,10 @@ def completar(mensajes: list[Mensaje]) -> list[Mensaje]:
 
 
 # "En el último trimestre", sin más, es el último publicado. "El último del año" es el cuarto.
-ULTIMO_TRIMESTRE = r"\b(en|durante) (?:el|este) último trimestre\b(?! del?\b)"
+ULTIMO_TRIMESTRE = (
+    r"\b(en|durante) (?:(?:el|este) último trimestre\b(?! del?\b)"
+    r"|(?:el|este) trimestre\b(?! (?:del?|anterior|previo|pasado)\b))"
+)
 _CON_TRIMESTRES = [
     (TEMAS["pib"], SERIES_FIJAS[Indicador.PIB, "trimestral"][0]),
     (r"\bparo\b|parad[oa]s|desemple|emple|ocupad|trabaj|asalariad", "EPA395871"),
@@ -296,6 +304,7 @@ class Agente:
             "leer",
             "reglas",
             "partir",
+            "entender",
             "buscar",
             "elegir",
             "comparar",
@@ -307,8 +316,9 @@ class Agente:
         g.add_edge(START, "leer")
         g.add_edge("leer", "reglas")
         g.add_conditional_edges(
-            "reglas", self._tras_reglas, ["partir", "reescribir", "proponer", END]
+            "reglas", self._tras_reglas, ["partir", "entender", "reescribir", "proponer", END]
         )
+        g.add_conditional_edges("entender", self._tras_entender, ["reescribir", END])
         g.add_edge("partir", END)
         g.add_edge("reescribir", "buscar")
         g.add_edge("buscar", "elegir")
@@ -330,16 +340,22 @@ class Agente:
         KeyError si la comprobación ya no existe o la opción no es válida.
         """
         estado = self.grafo.get_state({"configurable": {"thread_id": hilo}})
-        if not estado.next or not 0 <= opcion <= len(estado.values["opciones"]):
+        if not estado.next or not 0 <= opcion <= len(estado.tasks[0].interrupts[0].value):
             raise KeyError(hilo)
         return self._seguir(Command(resume=opcion), hilo)
 
     def _seguir(self, entrada, hilo: str) -> Respuesta:
         final = self.grafo.invoke(entrada, {"configurable": {"thread_id": hilo}})
         if parada := final.get("__interrupt__"):
+            if "opciones" not in final:  # aún no se ha buscado: espera en `entender`
+                return pedir_confirmacion(final["respuesta"], hilo)
+            # «Acumulada» sí la entiende el buscador: calcula el cambio entre las dos fechas.
+            dudas = [p for p in final["ficha"].sin_reconocer if not p.startswith("acumulad")]
+            raras = " ni ".join(f"«{p}»" for p in dudas[:3])
+            aviso = f" No entiendo {raras}: si cambia lo que se mide, elige «Ninguna»."
             return Respuesta(
                 tipo="confirmar",
-                texto="¿Cuál de estas cifras mide lo que dice tu frase?",
+                texto="¿Cuál de estas cifras mide lo que dice tu frase?" + (aviso if raras else ""),
                 opciones=parada[0].value,
                 hilo=hilo,
                 pasos=final["pasos"],
@@ -402,6 +418,13 @@ class Agente:
             )
         return None
 
+    def _entender(self, e: Estado) -> Estado:
+        """Se para antes de dar el veredicto de una regla fija."""
+        if interrupt([e["respuesta"].lectura]):
+            return {"aceptada": True, "pasos": ["Confirmas lo que comparo."]}
+        no = Respuesta(tipo="veredicto", veredicto=Veredicto.NO_COMPROBABLE, texto=NO_ES_ESO)
+        return {"aceptada": False, "respuesta": no, "pasos": ["Dices que no es eso."]}
+
     def _partir(self, e: Estado) -> Estado:
         partes = mismo_dato(e["frase"])
         sin_record = bool(partes) and bool(re.search(RECORD_FINAL, e["frase"], re.I))
@@ -452,6 +475,8 @@ class Agente:
         if primeras:
             sobran = {p.codigo for p in primeras} | REPETIDAS
             series = primeras + [s for s in series if s.codigo not in sobran]
+        if de_siempre := general(e["ficha"].tema_dudoso, dicho):
+            series = de_siempre + [s for s in series if s.codigo != de_siempre[0].codigo]
         series = [s for s in series if s.codigo not in e.get("descartadas", [])]
         return {
             "tablas": e.get("tablas") or tablas,
@@ -464,7 +489,10 @@ class Agente:
     def _elegir(self, e: Estado) -> Estado:
         numeros = self.elector(ocultar_cifra(e["frase"]), e["series"]) if e["series"] else []
         # El modelo a veces solo elige la tasa total. Esta también pasa por el filtro de parecido.
-        fijas = {s.codigo for s in sueltas(e["frase"], e["dicho"])}
+        fijas = {
+            s.codigo
+            for s in general(e["ficha"].tema_dudoso, e["dicho"]) + sueltas(e["frase"], e["dicho"])
+        }
         faltan = [i for i, s in enumerate(e["series"], 1) if s.codigo in fijas and i not in numeros]
         if faltan:
             numeros = [*numeros[: MAX_OPCIONES - len(faltan)], *faltan]
@@ -562,7 +590,7 @@ class Agente:
         detalle = f.detalle or ""
         parados = f.indicador == "paro" and f.medida_paro == "personas"
         if not (f.indicador == "otro" or detalle in CON_TABLAS or parados):
-            return END
+            return "entender" if e["respuesta"].lectura else END
         if "Interior" in detalle:
             # Las entradas irregulares no están en el INE: proponer tablas despistaría.
             return END
@@ -573,6 +601,14 @@ class Agente:
         # Un récord o una tendencia no se comprueban con un solo dato.
         comprobable = e["dicho"] is not None and (not detalle or detalle in CON_TABLAS)
         return "reescribir" if comprobable else "proponer"
+
+    def _tras_entender(self, e: Estado) -> str:
+        """Si el año está claro, lo que falla es la medida y se busca otra. Si no, falta el año."""
+        f, dicho = e["ficha"], e["dicho"]
+        de_aqui = not {f.pais, f.pais_ref} - {"ES", None}
+        con_anio = dicho is not None and (dicho.anio or dicho.desde)
+        otra = not e["aceptada"] and de_aqui and con_anio and _buscable(f, dicho)
+        return "reescribir" if otra else END
 
     def _varias_cifras(self, e: Estado) -> bool:
         """Solo si las reglas no la han juzgado: ellas ya entienden «del 15 al 10 %»."""

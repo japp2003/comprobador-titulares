@@ -28,6 +28,7 @@ GLOSARIO = [
     (r"trabajador por cuenta propia", "autónomos"),
     (r"asalariado sector público", "en el sector público"),
     (r"asalariado sector privado", "en el sector privado"),
+    (r"sector privado, con autónomos", "en el sector privado, con autónomos"),
     (r"temporal: total", "con contrato temporal"),
     (r"de duración indefinida: total", "con contrato indefinido"),
     (r"con contrato o relación laboral temporal", "con contrato temporal"),
@@ -75,7 +76,11 @@ GLOSARIO = [
 ]
 # Cambian según la operación: en los nacimientos, «Española» es la madre.
 PROPIOS = {
-    "EAES": [(r"media", "salario medio")],
+    "EAES": [
+        (r"media|salario medio bruto", "salario medio"),
+        (r"mediana", "salario mediano (la mitad gana menos)"),
+    ],
+    "ECV": [(r"alquiler a precio de mercado", "gente que alquila a precio de mercado")],
     "MNPN": [
         (r"española", "de madre española"),
         (r"extranjera.*", "de madre extranjera"),

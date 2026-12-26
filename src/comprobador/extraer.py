@@ -10,7 +10,7 @@ from pydantic import BaseModel, BeforeValidator, WithJsonSchema
 
 from .buscar import palabras
 from .letras import a_cifras
-from .vocabulario import VOCABULARIO
+from .vocabulario import VOCABULARIO, VOCABULARIO_ECONOMIA
 
 OLLAMA = "http://127.0.0.1:11434/api/chat"
 MODELO = os.environ.get("COMPROBADOR_MODELO", "qwen3.5:4b")
@@ -97,6 +97,11 @@ class FichaRevisada(Ficha):
     porcentaje: bool = False
     # "Inmigrantes" puede ser por nacionalidad o por país de nacimiento.
     origen: Literal["nacionalidad", "nacimiento"] | None = None
+    # El tema que parecía, si solo lo descarta una palabra que no conozco.
+    tema_dudoso: str | None = None
+    sin_reconocer: list[str] = []
+    # "Ronda el 10 %": la cifra no pretende ser exacta.
+    aproximada: bool = False
 
 
 def numero(cifra: str | None) -> Decimal | None:
@@ -174,6 +179,19 @@ def normalizar(texto: str) -> str:
     # "En el año 18" es 2018.
     t = re.sub(r"\b(el año) ([0-2]\d)\b(?![.,]?\d)", r"\1 20\2", t, flags=re.I)
     return re.sub(r"(\d+(?:,\d+)?) (mil millones|mil|mill[oó]n|millones)\b", escala, t, flags=re.I)
+
+
+# «Ronda el 10 %», «al entorno del 10 %». Tiene que ir justo antes de la cifra.
+APROXIMADA = (
+    r"(?:\brond\w+|\bentorno del?|\ben torno a(?:l)?|\balrededor del?|\bcerca del?|\bcercan\w+ al?"
+    r"|\broz\w+|\bcasi|\bunos|\bunas|\baproximadamente|\bprácticamente|\bmás o menos)"
+    r"(?: (?:el|los|las|un|una|unos|al|del))* *$"
+)
+
+
+def es_aproximada(antes: str) -> bool:
+    """Si la frase, hasta la cifra, avisa de que no es exacta."""
+    return bool(re.search(APROXIMADA, antes))
 
 
 VARIOS_ANIOS = "varios años acumulados"
@@ -261,12 +279,18 @@ CAMBIO = (
 def sin_contexto(t: str) -> str:
     """Quita «tras cinco meses a la baja»: esa bajada no es la de la cifra."""
     quitar = lambda m: m[0] if re.search(r"%|por ciento|euros|millones|personas", m[0]) else " "  # noqa: E731
-    t = re.sub(r"\b(?:tras|después de|pese a|a pesar de)\b[^,.;:]*", quitar, t)
+    t = re.sub(r"\b(?:tras|después del?|pese al?|a pesar del?)\b[^,.;:]*", quitar, t)
     return re.sub(r"\ba la baja\b", " ", t)
 
 
-def _dice_algo_mas(t: str) -> bool:
-    return bool(set(palabras(t)) - VOCABULARIO)
+def _sin_reconocer(tema: str, t: str) -> list[str]:
+    """Las palabras que no están en la lista: pueden cambiar lo que se mide."""
+    sueltas = lambda x, lista: [p for p in re.findall(r"[^\W\d_]+", x) if set(palabras(p)) - lista]  # noqa: E731
+    if tema in DEMOGRAFIA:
+        return sueltas(t, VOCABULARIO)
+    # Los verbos de cambio («rebotó», «se encarece») se reconocen por su raíz, en `CAMBIO`.
+    propio = re.sub(rf"{CAMBIO}\w*|\bprimera vez\b", " ", sin_contexto(t))
+    return sueltas(propio, VOCABULARIO_ECONOMIA)
 
 
 # "Un 15 % de españoles en paro" no es la tasa de todos: hay que preguntar.
@@ -274,7 +298,7 @@ POR_ORIGEN = r"\bespañoles\b|\bextranjer[oa]s?\b|inmigra|\bmigrantes|comunitari
 
 
 def _mide_otra_cosa(tema: str, t: str) -> bool:
-    if tema in DEMOGRAFIA and _dice_algo_mas(t):
+    if tema in DEMOGRAFIA and _sin_reconocer(tema, t):
         return True
     if tema in OTRA_COSA and re.search(OTRA_COSA[tema], t):
         return True
@@ -349,8 +373,14 @@ def quitar_inventos(ficha: Ficha, texto: str) -> FichaRevisada:
     elif not re.search(r"%|por ciento|puntos", t) and any(x > 2100 for x in numeros):
         medida = "personas"  # "un millón en paro": ninguna tasa llega tan lejos
     tema = _tema(ficha.indicador, t)
+    detalle = next((d for d, r in DETALLES.items() if re.search(r, t)), None)
+    if not detalle and tema == "paro" and re.search(POR_ORIGEN, t):
+        detalle = "un grupo de población"
+    dudoso, raras = None, []
     if _mide_otra_cosa(tema, t):
         tema = "otro"
+    elif tema not in DEMOGRAFIA | {"otro"} and not detalle and (raras := _sin_reconocer(tema, t)):
+        dudoso, tema = tema, "otro"  # con detalle ya no se juzga, y se explica por qué
     precision = "exacta"
     if re.search(r"más de|más del|super[aó]|por encima|al menos", t):
         precision = "mas_de"
@@ -427,8 +457,9 @@ def quitar_inventos(ficha: Ficha, texto: str) -> FichaRevisada:
             or bool(negativa)
             or (tema == "inflacion" and "inflaci" not in t),
             "es_caida": bool(baja),
-            "detalle": next((d for d, r in DETALLES.items() if re.search(r, t)), None)
-            or ("un grupo de población" if tema == "paro" and re.search(POR_ORIGEN, t) else None),
+            "detalle": detalle,
+            "tema_dudoso": dudoso,
+            "sin_reconocer": raras,
             "sobra_texto": bool(
                 len(periodos) > 1
                 or numeros.keys() - usados
@@ -450,6 +481,11 @@ def quitar_inventos(ficha: Ficha, texto: str) -> FichaRevisada:
             "pais_ref": otro_pais,
             "anio": anio,
             "anio_ref": anio_ref,
+            "aproximada": bool(n)
+            and any(
+                es_aproximada(t[: m.start()])
+                for m in re.finditer(rf"(?<![\d,.]){n.lstrip('-').replace('.', '[.,]')}(?!\d)", t)
+            ),
             "cifra": n or (ficha.cifra if veces else None),
             "cifra_ref": n_ref,
         }

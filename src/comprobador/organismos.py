@@ -36,7 +36,13 @@ LISTA = [
         BOE,
     ),
     (r"paro registrado|\bsepe\b|fij[oa]s discontinu", "el paro registrado", SEPE),
-    (r"contratos (?:indefinidos |temporales )?firmad", "los contratos firmados", SEPE),
+    (
+        r"contratos (?:\w+ ){0,4}(?:firma|registra)"
+        r"|(?:firma|registra)\w* (?:[\w.,]+ ){0,5}contratos"
+        r"|contratación (?:indefinida|temporal)",
+        "los contratos firmados",
+        SEPE,
+    ),
     (
         r"(?:entradas?|llegadas?|inmigra\w+|migrantes) (?:\w+ )?(?:irregular|ilegal)|pateras?\b"
         r"|cayucos?\b",

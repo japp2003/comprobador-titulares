@@ -24,6 +24,7 @@ from .series import (
     Dicho,
     Serie,
     es_de_otro_alojamiento,
+    es_de_otro_grupo,
     es_de_otro_origen,
     es_de_otro_sexo,
     limpiar,
@@ -212,6 +213,7 @@ def series_posibles(
         if misma_unidad(s, dicho)
         and not es_de_otro_origen(frase, s)
         and not es_de_otro_sexo(frase, s)
+        and not es_de_otro_grupo(frase, s)
         and not no_es_el_cambio(frase, s)
         and not es_de_otro_alojamiento(frase, s)
     ]

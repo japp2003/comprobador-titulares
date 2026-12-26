@@ -1,11 +1,31 @@
 # Comprobador de titulares
 
 Contrasta frases de políticos y titulares sobre España con datos del INE y Eurostat, y da un
-veredicto: **correcto, falso, engañoso o no comprobable**.
+veredicto: **correcto, falso o no comprobable**, con la cuenta y el enlace al dato oficial.
 
-> **Estado: primer chat local.** Un modelo abierto lee el titular y el código hace la cuenta.
-> Para otros temas, un agente propone hasta tres series del INE, eliges una y juzga la cifra.
-> Todavía no detecta titulares engañosos, y falta medir los 30 titulares etiquetados.
+## Versión 1
+
+Un chat local y gratuito. Un modelo abierto lee la frase, un agente busca la serie oficial y el código hace la cuenta.
+**No es un juez automático:** antes de cada veredicto enseña qué va a comparar y la persona lo confirma.
+
+| Con 119 frases de plenos del Congreso, usadas una sola vez | Resultado |
+|---|---|
+| Frases con dato del INE que resuelve bien | 29 de 62 (47 %; IC 95 %: 35 % a 59 %) |
+| Frases sin dato del INE en las que se calla | 46 de 57 |
+| Serie, cuenta o veredicto equivocado | 21 de 119 (18 %; IC 95 %: 12 % a 25 %) |
+
+Esa medida es anterior a la confirmación obligatoria, que se añadió por ella: 3 de los 7 veredictos que dio sin preguntar
+estaban mal. **La confirmación no hace que acierte más:** deja ver qué se compara, y quien confirme una lectura equivocada
+recibirá un veredicto equivocado. No se ha medido cuánta gente se daría cuenta.
+
+**Lo que no hace:**
+
+- Detectar lo engañoso: puede llamar «correcto» a algo literalmente cierto que confunde.
+- Comprobar datos de otros organismos (Interior, SEPE, Banco de España). Dice dónde buscar algunos.
+- Comunidades autónomas y comparaciones entre grupos.
+- Distinguir siempre a los extranjeros por nacionalidad de los nacidos fuera, ni calcular el porcentaje de mujeres.
+- Entender una frase en pasado y sin fecha: «el paro se disparó hasta el 26 %» se compara con el último dato. Se ve al confirmar.
+- Separar bien todas las frases con dos o tres cifras.
 
 ## Idea
 
@@ -39,14 +59,19 @@ python -m comprobador.web            # http://127.0.0.1:8000
 La respuesta es una frase ("Según el INE, en 2024 nacieron 318.005 niños en España…") que escribe el código
 con plantillas, no el modelo, para que no pueda inventar cifras.
 
-Si falta el país, el año o la medida, pregunta. El código descarta países, años y cifras que el
+Antes del veredicto dice qué va a comparar («Tasa de paro (España), dato del tercer trimestre de 2026») sin enseñar el dato,
+para no influir. Con «No, es otra cosa» busca otra serie si la frase dice el año; si no, no la juzga.
+
+Si falta el año o la medida, pregunta. Sin país, entiende España. El código descarta países, años y cifras que el
 modelo ponga sin que estén en el texto.
 
 ## Hoja de ruta
 
 - [x] Datos, verificación, 30 titulares y evaluador
 - [x] Chat local con extracción mediante un LLM (salida estructurada)
-- [ ] Medir la extracción y el veredicto
+- [x] Medir con frases reales: diez medidas
+- [x] Confirmar siempre antes de juzgar
+- [ ] Medir los 30 titulares etiquetados
 - [ ] CI
 - [x] INE como segunda fuente: meses y trimestres de España
 - [x] RAG con PostgreSQL y pgvector sobre el catálogo de tablas del INE
@@ -121,7 +146,9 @@ Esa medida es de la primera versión. Con temas nuevos salió peor: la que manda
 
 ## Agente (LangGraph)
 
-    leer → reglas ─┬→ fin                       (hay serie fija, o hay que preguntar)
+    leer → reglas ─┬→ fin                       (hay que preguntar o no se puede juzgar)
+                   ├→ entender → fin o buscar   (hay serie fija: se confirma antes de juzgar)
+                   ├→ partir → fin              (varias cifras: se enseñan por separado)
                    ├→ proponer → fin            (no hay una cifra que comprobar)
                    └→ reescribir → buscar → elegir → comparar → confirmar → fin
                                      ↑         └─ ninguna sirve ─┤
@@ -161,6 +188,149 @@ Los nombres del INE ("Urbano por metro. Viajeros transportados") se aclaran con 
 - Aún se cuela lo que se parece mucho: al salario mínimo le propone el salario medio, y a los delitos
   denunciados, los delitos con condena. Ahí hay que pulsar "Ninguna".
 - Las frases las escribió un LLM (Claude) y son pocas.
+
+### Décima medida: 119 frases de catorce plenos
+
+119 frases nuevas (`datos/frases_reales_10.jsonl`) de catorce Diarios de Sesiones, de mayo de 2024 a junio de 2026, elegidos por su
+número y no por su contenido: 47 del PP, 23 de Vox, 18 de Sumar, 17 del PSOE, 5 de Podemos, 3 de ERC y 6 de otros. Cada una se juzga
+con los datos publicados el día en que se dijo. Una sola pasada, con el código y las referencias fijados antes.
+
+| Resultado | Con dato del INE (62) | Las demás (57) |
+|---|---|---|
+| Bien | 29 | 1 |
+| A medias: la serie es buena, pero el veredicto es discutible | 6 | 1 |
+| Se calla, no juzga o pide algo que no lleva a la respuesta | 15 | 46 |
+| Serie, cuenta o veredicto equivocado | 12 | 9 |
+
+- **Resuelve del todo 29 de 62** (47 %; IC 95 %: 35 % a 59 %). En la novena fueron 20 de 41 (49 %): **no ha mejorado**.
+- **Se equivoca en 21 de 119** (18 %; IC 95 %: 12 % a 25 %). En casi todas la persona aún puede pulsar «Ninguna».
+- **No se cumple el objetivo de no equivocarse nunca sin preguntar.** Dio 7 veredictos directos: 2 bien, 2 discutibles y 3 mal:
+  - «La inflación ha subido un 22 % desde 2018»: compara la tasa de inflación de los dos años en vez de lo que han subido los precios.
+  - «El paro se disparó hasta el 26 %»: habla de 2013 y lo compara con el dato de hoy.
+  - «El año pasado llegaron 63.000 inmigrantes»: el orador hablaba de llegadas irregulares y lo compara con todas.
+  - Exigir que se conozcan todas las palabras no los evita: las conoce, pero las interpreta mal.
+- **Los dos discutibles:** la natalidad bajó un 24,7 % y la frase dice 24 %; el paro era del 9,93 % en la EPA y del 9,8 % en Eurostat.
+- **Otros fallos:** «seis millones y medio de extranjeros» solo ofrece los nacidos fuera; las mujeres son «el 100 %» de la población;
+  la cesta de la compra de Canarias va al índice general; y a veces ofrece una serie que acaba un año antes que otra igual.
+- **Lo que hace bien:** alimentos, huevos y leche desde 2018, vivienda, salario medio, pobreza o exclusión y llegadas de inmigrantes.
+
+**Límites:** las frases las eligió, recortó y revisó Claude; 55 son citas literales. Algunas pierden el contexto al recortarlas, como la
+del 26 %. Varias se repiten en distintos plenos, así que no son del todo independientes. «Bien» supone que la persona pulsa la serie
+correcta. Dos frases de pobreza se anotaron como «sin dato del INE» y sí lo tenía; se dejan donde estaban. Después de medir solo se ha
+cambiado una cosa: ningún veredicto sale sin confirmar. Los 7 directos piden ahora confirmación, también los 3 malos.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_10 --con-fecha
+```
+
+### Novena medida: frases de cuatro plenos del Congreso
+
+54 frases nuevas (`datos/frases_reales_9.jsonl`) sacadas de cuatro Diarios de Sesiones, de febrero de 2025 a junio de 2026: 17 del
+PSOE, 15 de Vox, 11 del PP, 7 de Podemos, 2 de ERC, 1 de Sumar y 1 de EH Bildu. Cada una se juzga con los datos publicados el día
+en que se dijo. 41 se pueden mirar con un dato del INE; las otras 13, no. Una sola pasada, con el código y las referencias fijados
+antes.
+
+| Resultado | Con dato del INE (41) | Las demás (13) |
+|---|---|---|
+| Bien | 20 | — |
+| A medias: la serie es buena, pero el veredicto es discutible | 4 | — |
+| Se calla, no juzga o pide algo que no lleva a la respuesta | 12 | 11 |
+| Serie, cuenta o veredicto equivocado | 5 | 2 |
+
+- **Resuelve del todo 20 de 41** (49 %; IC 95 %: 34 % a 64 %). En la octava fueron 9 de 28 (32 %). Va en la buena dirección, pero
+  **la diferencia puede ser azar** (p = 0,17), y además son frases de otro tipo.
+- **Lo que hace bien:** precios y vivienda desde un año (alimentos, huevos, patatas, compra de vivienda), población, paro juvenil,
+  empresas creadas, salario medio, y pobreza o exclusión.
+- **Dos «falso» equivocados sin preguntar antes**, que son los fallos más graves:
+  - «La tasa de paro se ha reducido al entorno del 10 %»: era un 10,83 %. No entiende «al entorno de» como aproximación.
+  - «La inflación acumulada desde 2015 es un 20 %»: la compara con la inflación de un año (2,9 %) y no con la acumulada (entre un
+    23,6 % y un 26,7 %). La frase tampoco se cumple, pero la cuenta es otra.
+- **Otros tres fallos:** la tasa de pobreza desde 2018 solo se ofrece como pobreza *o exclusión*; los trabajadores extranjeros se
+  comparan con toda la población extranjera; y las empresas de menos de diez trabajadores, con un porcentaje de trabajadores.
+- **Los dos fallos sin dato del INE:** para el paro de los africanos ofrece el de los extranjeros, y para la temporalidad de las
+  comunidades autónomas, la general. Falta el grupo y debería callarse.
+- **A medias:** el paro de los extranjeros (15 %) y la temporalidad privada (12,4 %) salen falsos con el último trimestre, pero
+  cuadraban con el anterior. «Tres millones y medio de empleos» sale falso con 3,42 millones. El 19,3 % de «población extranjera»
+  es el de nacidos en el extranjero; con nacionalidad extranjera es un 14,34 %, y el chat no lo explica.
+
+**Límites:** las frases las eligió y revisó Claude; 23 son citas literales y el resto está recortado para que se entienda solo.
+Muchas son del mismo discurso, así que no son del todo independientes y el intervalo real es más ancho. «Bien» supone que la
+persona pulsa la serie correcta y que dice 2018 cuando la frase es «desde que gobiernan».
+
+**Corregido después de medir** (comprobado con las frases ya usadas, así que **no es una medida nueva**):
+
+| Fallo | Ahora |
+|---|---|
+| «Al entorno del 10 %» se leía como exacto | Una cifra que la frase da como aproximada admite un 10 % de diferencia: de 9 a 11 |
+| La inflación «acumulada» se comparaba con la anual | Calcula el cambio desde ese año. Si no se dice desde cuándo, pregunta |
+| Una palabra que cambia lo que se mide podía pasar inadvertida | En paro, precios, PIB y vivienda solo juzga sin preguntar si reconoce todas las palabras. Si sobra una, da a elegir y dice cuál no entiende |
+| Paro de los africanos, temporalidad de las autonomías y empresas pequeñas se comparaban con otra cosa | Se calla |
+| Tasa de pobreza y trabajadores extranjeros | Ofrece la serie de cada uno |
+
+La lista de palabras se amplió mirando frases ya usadas. Con frases nuevas preguntará más de la cuenta, y una palabra conocida
+usada con otro sentido puede seguir engañándolo.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_9 --con-fecha
+```
+
+### Octava medida: los arreglos, con frases nuevas de políticos
+
+35 frases nuevas de 2022 a 2026 (`datos/frases_reales_8.jsonl`): 13 del PSOE, 8 del PP, 6 de Vox, 4 de Sumar, 2 de ERC y 2 de
+Unidas por Extremadura. Cada una se juzga con los datos publicados el día en que se dijo. 28 se pueden mirar con un dato del INE;
+las otras 7 son de otro organismo. Una sola pasada, con el código y las referencias fijados antes.
+
+| Resultado | Con dato del INE (28) | Las demás (7) |
+|---|---|---|
+| Bien | 9 | — |
+| A medias: una parte bien y otra no | 1 | — |
+| Se calla, no juzga o pide algo que no lleva a la respuesta | 12 | 6 |
+| Serie, cuenta o veredicto equivocado | 6 | 1 |
+
+- **Resuelve del todo 9 de 28** (IC 95 %: 18 % a 51 %). En la séptima fueron 9 de 23: **no hay señal de mejora**. Los arreglos
+  resolvían aquellas frases, pero estas fallan por otras cosas.
+- **De los arreglos, dos se ponen a prueba y funcionan:** la temporalidad (12,4 %) ofrece la serie buena, y las familias con todos
+  en paro ya no se juzgan con otra cifra. Los demás casi no salen en estas frases.
+- **Ningún veredicto equivocado sin preguntar antes.** Los tres que da directamente (paro, inflación y nacimientos) están bien.
+- **El fallo más peligroso:** «el 45 % de los inquilinos es pobre» sale «correcto» con la serie de quien paga *menos* que el precio
+  de mercado (44,9 %). Con la de quien paga el precio de mercado es un 33,1 %. La cifra coincide por casualidad.
+- **Grupos que se pierden:** el empleo público y el privado se comparan con el empleo total, y las mujeres ocupadas, con las
+  activas.
+- **Otros fallos:** 13,1 millones en riesgo de pobreza *o exclusión* se compara con el riesgo de pobreza solo, y la mediana salarial
+  mensual, con el salario de un grupo de sueldos altos.
+- **Se calla teniendo el dato:** las cuatro frases sobre una comunidad autónoma, las dos de turismo por trimestre y el PIB de 2025
+  dicho en enero de 2026, porque el programa espera al dato anual de Eurostat.
+
+**Límites:** las frases las eligió y revisó Claude; 8 son citas literales y el resto, lo que cuenta la prensa, el partido o el
+verificador. «Bien» supone que la persona pulsa la serie correcta entre las propuestas. La fecha de dos frases es aproximada (Y25 y
+Y30). En siete la referencia no es una cifra leída en la serie del INE (Y04, Y20 a Y23, Y34 y Y35): viene de la prensa, del
+partido o está redondeada.
+
+Corregido **después de medir**, sin medir con frases nuevas. Al repetir esas mismas frases:
+
+| Frase | Antes | Ahora |
+|---|---|---|
+| Más de 10 millones de mujeres ocupadas | solo las activas | las ocupadas: 10,39 millones |
+| El empleo privado cae en 16.300 | empleo total | el del sector privado: −16.300 |
+| El empleo público crece un 5,78 % en un año | empleo total | el del sector público: 5,78 % |
+| Casi 200.000 puestos en la industria desde 2018 | empleo total, no juzga | la industria: +323.500, no se cumple |
+| Mediana salarial de 1.599 € al mes | un grupo de sueldos altos | la mediana anual, en 14 pagas (1.598,79 €) y en 12 (1.865,26 €) |
+| Turistas y gasto turístico del primer trimestre | se calla | 17,5 millones y +6,33 % |
+| El 45 % de los inquilinos es pobre | correcto por casualidad | da a elegir: pobreza (33,1 %) o pobreza o exclusión (42,8 %; 44,9 % con la definición anterior) |
+| 13,1 millones en pobreza o exclusión; el 50 % de los extracomunitarios no trabaja | lo compara con otra cifra | se calla |
+| El 90 % de los contratos registrados eran temporales | otra serie | dice que lo publica el SEPE |
+
+Con esas mismas 28 frases salen bien 16, una depende de la serie que se elija, 11 se quedan sin juzgar y ninguna sale con una serie
+equivocada. **No es una medida:** los arreglos se hicieron mirando estas frases, y con otras saldrá peor. Las de las medidas
+anteriores se han repetido y no hay veredictos equivocados nuevos.
+
+Sigue sin resolverse: las cuatro frases de comunidades autónomas (el catálogo solo tiene series nacionales), los jóvenes ocupados
+(el INE los reparte en varias series), «suma 89.900 ocupados» como subida, y las personas en pobreza o exclusión (el INE da el
+porcentaje). El PIB de 2025 dicho en enero ya se mira, pero no se juzga: era un 2,8 % y hoy, revisado, es un 2,6 %.
+
+```bash
+python scripts/evaluar_reales.py frases_reales_8 --con-fecha
+```
 
 ### Séptima medida: frases de políticos, con su fecha
 
@@ -508,8 +678,8 @@ sin copiar su código. Usa el mismo agente y los mismos datos que la página.
 
 | Herramienta | Qué hace |
 |---|---|
-| `comprobar_frase` | Da el veredicto con su fuente o las series entre las que hay que elegir |
-| `confirmar_serie` | Termina la comprobación con la serie elegida |
+| `comprobar_frase` | Dice qué va a comparar, o da las series entre las que hay que elegir |
+| `confirmar_serie` | Da el veredicto con su fuente, una vez confirmada la serie |
 | `buscar_series` | Busca series del INE por tema, sin enseñar los datos |
 | `leer_dato` | Lee el dato de un año, o el último, y su enlace |
 
@@ -530,13 +700,14 @@ carpeta pide permiso para arrancarlo. En otro asistente, con la ruta completa al
 - **Va por la entrada y la salida estándar**, sin abrir ningún puerto: solo lo usa el programa que lo arranca.
 - **`leer_dato` solo acepta series del catálogo o que haya dado `buscar_series`**: un código inventado no
   llega al INE.
-- **Quien debe elegir la serie es la persona.** En la página lo garantiza el código; aquí solo se le pide al
+- **Quien debe confirmar la serie es la persona.** En la página lo garantiza el código; aquí solo se le pide al
   asistente, que podría elegir por su cuenta.
 - **Con un asistente en la nube ya no es todo local:** ve la frase y las respuestas.
 - `buscar_series` no está medido y a veces mete series que no vienen a cuento ("precio de la vivienda"
   devuelve también tramos de ingresos). Por eso avisa al asistente de que lo compruebe.
 - Probado con el cliente oficial de MCP para Python y, con dos frases, desde Claude Code: dio el veredicto de
   una y en la otra preguntó qué serie usar. Son dos pruebas, no una medida.
+  La confirmación obligatoria solo se ha probado con el cliente de Python.
 
 ## Limitaciones
 

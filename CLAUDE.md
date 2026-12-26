@@ -19,6 +19,7 @@ Azure. Cada tecnología tiene que hacer falta de verdad: el autor debe poder jus
 
 ## Estado
 
+**Versión 1.0.0 cerrada el 2026-12-26**, con sus límites al principio del README. Nada está publicado en GitHub.
 Hecho: datos, verificación numérica, 30 titulares etiquetados, evaluador y tests.
 Primer chat local con Ollama (`qwen3.5:4b`), **sin medir todavía** con los 30 titulares.
 Los filtros de `extraer.py` se ajustaron con otros titulares, pero Claude ya había leído los 30 (sin
@@ -39,13 +40,14 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `src/comprobador/servidor_mcp.py` | 4 herramientas MCP por stdio: `python -m comprobador.servidor_mcp`. Sin `print()` |
 | `.mcp.json` | Conecta el servidor a Claude Code. Usa `.venv/bin/python` |
 | `src/comprobador/fechas.py` | Deja solo los datos publicados el día en que se dijo la frase |
+| `tests/test_confirmar.py` | Exige que ningún veredicto salga sin confirmar |
 | `src/comprobador/arranque.py` | Datos y agente que comparten la página y el servidor MCP |
 | `src/comprobador/eurostat.py` | Instantánea local y descarga de la API |
 | `src/comprobador/ine.py`, `datos/ine.json` | Economía, población y migraciones de España, desde 2002 |
 | `src/comprobador/buscar.py`, `datos/catalogo_ine.jsonl` | Catálogo de 3.815 tablas y búsqueda por palabras (BM25), que es la referencia |
 | `src/comprobador/rag.py`, `scripts/base_datos.sh` | Búsqueda por significado: LangChain, bge-m3 y pgvector |
 | `src/comprobador/conceptos.py`, `datos/conceptos_ine.jsonl.gz` | 25.252 cifras nacionales generales, con sus versiones; las rehace `scripts/crear_conceptos.py` |
-| `src/comprobador/vocabulario.py` | Palabras que admite una frase de demografía para que la juzguen las reglas fijas |
+| `src/comprobador/vocabulario.py` | Palabras que admite una frase, de demografía o de economía, para que la juzguen las reglas fijas |
 | `src/comprobador/agente.py` | Grafo de LangGraph: reintenta la búsqueda y da a elegir entre hasta 3 series |
 | `src/comprobador/series.py` | Elige la serie con el LLM, lee el dato del INE y hace la cuenta |
 | `datos/series.jsonl`, `scripts/evaluar_series.py` | 172 frases con cifra y su valor oficial; mide el agente |
@@ -55,6 +57,9 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `datos/frases_reales_5.jsonl` | 23 titulares, 19 del INE y 4 de otros organismos. Ya usados (2026-12-26) |
 | `datos/frases_reales_6.jsonl` | 35 frases de políticos: 21 con dato del INE y 14 sin él. Ya usadas (2026-12-26) |
 | `datos/frases_reales_7.jsonl` | 31 frases de políticos con su fecha: 23 con dato del INE y 8 sin él. Ya usadas (2026-12-26) |
+| `datos/frases_reales_8.jsonl` | 35 frases de políticos con su fecha: 28 con dato del INE y 7 sin él. Ya usadas (2026-12-26) |
+| `datos/frases_reales_9.jsonl` | 54 frases de cuatro plenos del Congreso con su fecha: 41 con dato del INE y 13 sin él. Ya usadas (2026-12-26) |
+| `datos/frases_reales_10.jsonl` | 119 frases de catorce plenos con su fecha: 62 con dato del INE y 57 sin él. Ya usadas (2026-12-26) |
 | `datos/busqueda.jsonl` | 45 frases con su tabla: 22 de ajuste y 23 reservadas para la medida final |
 | `scripts/crear_catalogo.py`, `evaluar_busqueda.py` | Rehace el catálogo; mide el buscador |
 | `src/comprobador/principales.py` | Las series más citadas, a mano: fechas, meses y trimestres |
@@ -158,7 +163,41 @@ python -m comprobador E03 E21
 45. **Si a una serie le falta el dato, se prueban sus versiones** (`con_versiones`): el INE abrió en 2026 series que ya existían. Solo
    si falta el dato, nunca porque no cuadre.
 
+46. **Si la frase nombra un grupo, la serie tiene que nombrarlo** (`es_de_otro_grupo`): público, privado, sector, sexo, edad, exclusión,
+   inquilinos, mediana. Lo decide el código. Prefiere callarse a comparar con el total. «No trabaja» no es la tasa de empleo ni la de paro.
+47. **El empleo privado es el del INE con autónomos** (EPA413946): se llama «asalariado», pero es el total menos el público.
+48. **Un salario «al mes» se compara con el anual en 14 y en 12 pagas** (`_al_mes`): basta con que cuadre una y se enseñan las dos.
+49. **«Inquilinos pobres» ofrece pobreza y AROPE, con sus dos definiciones.** El PIB español del año vale desde el avance del INE de enero.
+
+50. **Sin preguntar solo se juzga si se reconoce toda la frase** (`_sin_reconocer`, `vocabulario.py`), también en economía. Si sobra una palabra,
+   va al buscador, se ofrece además la serie general (`general`) y se dice qué palabra no se entiende. Mejor preguntar de más.
+51. **Una cifra aproximada admite un 10 %** (`TOLERANCIA_APROXIMADA`): «ronda el 10 %» vale de 9 a 11.
+52. **«Acumulada» es un cambio entre dos fechas**; sin fecha, se pregunta. El PIB es el real y el total si la frase no dice otra cosa.
+
+53. **Ningún veredicto sale sin confirmar** (2026-12-26, aprobado por el autor): también los de las series fijas (nodo `entender`,
+   `Respuesta.lectura`). Se dice qué se compara y de cuándo, nunca el dato ni si se cumple. Con «No, es otra cosa» busca otra serie si la
+   frase dice el año; si no, se calla. No mejora el acierto: hace visible el error. Si se añade una serie fija, ponle texto en `redactar.MIDE`.
+
 ## Pendiente antes de seguir
+
+- [ ] Décima medida (2026-12-26), 119 frases de plenos con su fecha: de las 62 con dato del INE, 29 bien, 6 a medias, 15 calladas y 12
+      mal; en las otras 57, 46 calladas y 9 mal. Igual que la novena (47 % frente a 49 %): se ha estancado. De 7 veredictos directos, 3 mal:
+      ahora se confirman antes (decisión 53), pero la lectura sigue siendo mala: «la inflación ha subido un 22 % desde 2018» compara tasas; «el paro se disparó hasta el 26 %», en pasado y sin
+      fecha, usa el dato de hoy; «llegaron 63.000 inmigrantes» eran irregulares. Falta también: nacionalidad extranjera, porcentaje de
+      mujeres, alimentos por comunidad, sumar respuestas de fin de mes y series que acaban antes que otra igual.
+
+- [ ] Novena medida (2026-12-26), 54 frases de plenos con su fecha: de las 41 con dato del INE, 20 bien, 4 a medias, 12 calladas y 5 mal; en
+      las otras 13 se calla en 11. Mejor que la octava (9 de 28), pero puede ser azar (p = 0,17). Arreglos hechos después, sin medir
+      con frases nuevas (decisiones 50-52). Falta: avisar cuando la cifra cuadraba con el trimestre anterior; la tasa de paro de 2018,
+      que no está en la copia local; «cuatro años», «quince años» y «la cesta de la compra está un 36 % más cara». La décima ya
+      las midió.
+
+- [ ] Octava medida (2026-12-26), 35 frases de políticos con su fecha: de las 28 con dato del INE, 9 bien, 1 a medias, 12 calladas y 6
+      mal; en las otras 7 se calla en 6. Sin mejora clara sobre la séptima (9 de 23). Arreglos hechos después, sin medir con frases
+      nuevas (decisiones 46-49). Falta: comunidades autónomas, jóvenes ocupados y «suma 89.900 ocupados» como subida. Fallos que tuvo: «el 45 % de los
+      inquilinos es pobre» sale correcto por casualidad con «alquiler inferior al precio de mercado»; empleo público, empleo privado y
+      mujeres ocupadas pierden el grupo; «pobreza o exclusión» (AROPE) va a pobreza; mediana salarial mensual. Se calla con
+      comunidades autónomas, turismo por trimestre y el PIB anual antes de que lo publique Eurostat.
 
 - [ ] Séptima medida (2026-12-26), 31 frases de políticos con su fecha: de las 23 con dato del INE, 9 bien, 2 a medias, 8 calladas y 4
       mal; en las otras 8 se calla en 7. Con los datos de hoy, 5 de las 9 saldrían falsas. Arreglos hechos después, sin medir con frases nuevas (decisiones

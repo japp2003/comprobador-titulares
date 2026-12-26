@@ -22,8 +22,18 @@ from pydantic import BaseModel
 
 from .buscar import DATOS, Buscador, Tabla, palabras
 from .extraer import CAMBIO as VERBOS
-from .extraer import LUGARES, MESES, MODELO, OLLAMA, buscar_periodos, normalizar, sin_contexto
+from .extraer import (
+    LUGARES,
+    MESES,
+    MODELO,
+    OLLAMA,
+    buscar_periodos,
+    es_aproximada,
+    normalizar,
+    sin_contexto,
+)
 from .letras import a_cifras
+from .verificar import TOLERANCIA_APROXIMADA
 
 API = "https://servicios.ine.es/wstempus/js/ES"
 # Proyecciones: no son datos observados.
@@ -129,6 +139,7 @@ class Dicho(BaseModel):
     operador: Literal["igual", "mas", "menos"]
     anio: int | None
     es_cambio: bool
+    aproximada: bool = False  # "ronda el 10 %"
     desde: int | None = None  # "un 43 % desde 2018"
     hace: int | None = None  # "un 43 % en los últimos ocho años"
     cuenta: Literal["variacion", "diferencia", "suma"] = "variacion"
@@ -297,7 +308,7 @@ def leer_cifra(frase: str) -> Dicho | None:
     if unidad == "porcentaje" and re.search(r"(?:\bal?|\bhasta)(?: el)? *$", delante):
         cambio = None  # "ha caído al 15 %" dice dónde está, no cuánto ha caído
     if desde or hace:
-        cambio = re.search(rf"{VERBOS}|(?:%|por ciento) (?:más|menos)\b", t)
+        cambio = re.search(rf"{VERBOS}|(?:%|por ciento) (?:más|menos)\b|\bacumulad", t)
         if cuenta == "variacion" and (unidad != "porcentaje" or not cambio):
             return None
     return Dicho(
@@ -307,6 +318,7 @@ def leer_cifra(frase: str) -> Dicho | None:
         operador=operador,
         anio=hasta if desde else int(anios.pop()) if anios else None,
         es_cambio=bool(cambio),
+        aproximada=es_aproximada(delante),
         desde=desde,
         hace=hace,
         cuenta=cuenta,
@@ -395,7 +407,10 @@ def sin_partida(frase: str) -> bool:
         empleo = empleo or re.search(NUEVOS, t)
         abierta = re.search(r"\bdesde que\b", t) or empleo and not re.search(fechas, t)
         return bool(abierta) and not (any(_partida(t)) or re.search(NO_ACUMULA, t))
-    if re.search(r"(?:\bal|hasta el|\bdel)(?: \w+)? *$", t[: encontradas[0].start()]):
+    acumulada = re.search(r"\bacumulad[oa]\b", t)  # «la inflación acumulada es del 20 %»
+    if not acumulada and re.search(
+        r"(?:\bal|hasta el|\bdel)(?: \w+)? *$", t[: encontradas[0].start()]
+    ):
         return False  # "ha bajado al 2 %" es un nivel
     if any(_partida(t)) or re.search(NO_ACUMULA, t):
         return False
@@ -403,7 +418,7 @@ def sin_partida(frase: str) -> bool:
         return bool(re.search(rf"{VERBOS}|(?:%|por ciento) (?:más|menos)\b", t))
     fechas = rf"\b(?:19|20)\d\d\b|\baños?\b|\bmes(?:es)?\b|trimestre|\b(?:{'|'.join(MESES)})\b"
     pasado = rf"\b(?:ha|han|hemos) (?:\w+ )?{VERBOS.removeprefix(chr(92) + 'b')}"
-    return bool(re.search(pasado, t)) and not re.search(fechas, t)
+    return bool(re.search(pasado, t) or acumulada) and not re.search(fechas, t)
 
 
 def _partida(t: str) -> tuple[int | None, int | None, int | None]:
@@ -578,6 +593,7 @@ def candidatas(frase: str, dicho: Dicho | None, tablas: list[Tabla], ine: INE) -
             for s in series
             if not es_de_otro_origen(frase, s)
             and not es_de_otro_sexo(frase, s)
+            and not es_de_otro_grupo(frase, s)
             and not no_es_el_cambio(frase, s)
             and not es_de_otro_alojamiento(frase, s)
         ]
@@ -664,6 +680,108 @@ def es_de_otro_sexo(frase: str, serie: Serie) -> bool:
     ):
         return False
     return any(re.fullmatch(r"(?:hombres|mujeres|varones)", p, re.I) for p in trozos(serie.nombre))
+
+
+# De dónde viene la gente. La serie tiene que nombrar el mismo sitio.
+PROCEDENCIAS = (
+    r"afric|magreb|marro|asia|chin[oa]s|latinoam|hispanoam|sudamer|iberoam|ruman|ucran|venez"
+    r"|colomb|musulm|gitan"
+)
+# «El 90 % de las empresas»: lo que va detrás es de lo que se calcula el porcentaje. Las personas y
+# los hogares no cuentan: cada serie los llama de una manera.
+_PARTE_DE = r"(?:%|por ciento) de (?:las|los) (?:nuev[oa]s )?([a-zñáéíóú]{5,})"
+_GENTE = (
+    r"person|españ|ciudadan|hogar|famili|jóven|niñ|menor|mayor|mujer|hombre|trabajador|emplead"
+    r"|ocupad|asalariad|parad|extranjer|inmigrant|migrant|habitant|adult|residente|veces|casos"
+    r"|últim|adolesc|ancian|pensionist|inquilin|propietari|autónom|activ|contribuyent"
+)
+SECTORES = r"industri|construcci|agricultur|hosteler|sector servicios"
+_EMPLEO_DE = r"\b(?:emple\w*|trabaj\w*|ocupad\w*|asalariad\w*|puestos|sector) (?:del? )?(?:\w+ )?"
+
+
+def es_de_otro_grupo(frase: str, serie: Serie) -> bool:
+    """La frase concreta un grupo que la serie no nombra, o al revés.
+
+    «El empleo público» no se mira en todos los ocupados, ni la pobreza «o exclusión social» en la
+    pobreza a secas. El modelo pequeño lo pasa por alto y saldría un veredicto con otra cifra.
+    """
+    f, nombre = frase.lower(), serie.nombre.lower()
+    entero = f"{nombre} {serie.tabla.tabla.lower()}"
+    partes = [p.lower() for p in trozos(serie.nombre)]
+    raices = lambda x: set(re.findall(rf"\b(?:{PROCEDENCIAS})", x.replace("á", "a")))  # noqa: E731
+    if (procedencias := raices(f)) and not procedencias & raices(entero):
+        return True
+    # «La temporalidad de las comunidades autónomas» habla de sus empleados, no de ese territorio.
+    administra = r"(?:de|en) (?:las comunidades autónomas|los ayuntamientos|las entidades locales)"
+    if re.search(rf"(?:tempor|emple|plantilla|interin)\w* {administra}", f):
+        if not re.search(r"autonómic|administraci|local", nombre):
+            return True
+    if serie.tabla.operacion in ("EPA", "ETCL", "ECP", "EM", "EMCR"):
+        # «Trabajadores extranjeros»: ni todos los extranjeros ni todos los trabajadores.
+        if re.search(r"(?:trabajador\w*|ocupad\w*|emplead\w*) (?:extranjer|inmigra|migrant)", f):
+            if not re.search(r"extranjer", nombre) or not re.search(r"ocupad|asalariad", nombre):
+                return True
+    if (m := re.search(_PARTE_DE, f)) and not re.match(_GENTE, m[1]):
+        if m[1][:5] not in f"{entero} {serie.tabla.nombre_operacion.lower()}":
+            return True
+    # «Empresas de menos de diez trabajadores»: la serie tiene que ir por tamaño.
+    if re.search(
+        r"(?:empresas|pymes).*\b(?:de|tienen|con) (?:menos|más) de \w+ (?:trabaj|emple)", f
+    ):
+        if not re.search(r"\d+ (?:a|o|y) (?:\d+|más)|asalariados", nombre):
+            return True
+    publico, privado = (re.search(_EMPLEO_DE + x, f) for x in (r"públic", r"privad"))
+    if publico and "privad" not in f and not re.search(r"públic|administraci", entero):
+        return True
+    if privado and "públic" not in f and "privad" not in entero:
+        return True
+    # «De 16 a 29 años» no es «de 25 a 29 años».
+    edades = r"\b(\d+) (?:a|y) (\d+) años"
+    dichas, suyas = (set(re.findall(edades, x)) for x in (f, nombre))
+    if dichas and suyas and not dichas & suyas:
+        return True
+    if serie.tabla.operacion == "EPA":
+        sectores = re.findall(SECTORES, f)
+        if sectores and not any(x.removeprefix("sector ") in entero for x in sectores):
+            return True
+        ellas, ellos = (re.search(x, f) for x in (r"\bmujeres\b", r"\bhombres\b"))
+        if ellas and not ellos and "mujeres" not in partes:
+            return True
+        if ellos and not ellas and "hombres" not in partes:
+            return True
+        edad = re.sub(r"\b16 y m[aá]s años", "", nombre)
+        if re.search(r"\bjóvenes\b|juvenil", f) and not re.search(r"\d+ (?:a|y|años)", edad):
+            return True
+        trabajan = re.search(r"\bocupad[oa]s?\b|trabajando|con (?:trabajo|empleo)\b", f)
+        if trabajan and "activ" not in f and {"activos", "inactivos"} & set(partes):
+            return True
+    # «La mitad no trabaja» es lo contrario de la tasa de empleo, y no todos buscan trabajo.
+    no_trabajan = re.search(r"\bno (?:trabaja|tienen? (?:trabajo|empleo)|están? ocupad)", f)
+    if no_trabajan and re.search(
+        r"ocupad|tasas? de (?:empleo|paro|desempleo|actividad)|\bparad", nombre
+    ):
+        return True
+    # Sin decirlo, el PIB es el real y el de todos: ni a precios corrientes ni por habitante.
+    if re.search(r"producto interior|\bpib\b", entero):
+        if re.search(r"precios corrientes|nominal", nombre) and not re.search(
+            r"nominal|corriente|euros", f
+        ):
+            return True
+        por_persona = r"per c[aá]pita|por habitante"
+        if re.search(por_persona, nombre) and not re.search(por_persona, f):
+            return True
+    if re.search(r"exclusión social|pobreza [oy] exclusión", f):
+        if not re.search(r"exclusión|arope", nombre):
+            return True
+    if re.search(r"\binquilin|de alquiler\b", f) and serie.tabla.operacion == "ECV":
+        if not re.search(r"alquil|arrend|inquilin", entero):
+            return True
+        if "inferior al precio" in nombre and not re.search(r"inferior|debajo|social|antigua", f):
+            return True
+    if re.search(r"\bmedian[ao]\b", f):
+        return "median" not in entero
+    ricos = r"decil|percentil|quintil|cuartil|\bgana|\bric[oa]s|\bpobre"
+    return bool(re.search(r"decil|percentil", entero)) and not re.search(ricos, f)
 
 
 def solo_ventas(frase: str, series: list[Serie]) -> list[Serie]:
@@ -1048,7 +1166,15 @@ def clase(unidad: str, nombre: str) -> str:
 
 
 def margen(dicho: Dicho) -> Decimal:
-    """Media unidad de la última cifra escrita; en números grandes, un 2 % como mínimo."""
+    """Media unidad de la última cifra escrita; en números grandes, un 2 % como mínimo.
+
+    Si la frase avisa de que no es exacta («ronda el 10 %»), un 10 %.
+    """
+    exacto = _margen_exacto(dicho)
+    return max(exacto, dicho.valor * TOLERANCIA_APROXIMADA) if dicho.aproximada else exacto
+
+
+def _margen_exacto(dicho: Dicho) -> Decimal:
     exponente = dicho.valor.normalize().as_tuple().exponent
     if "," in dicho.texto:
         exponente = -len(dicho.texto.split(",")[1])
@@ -1067,6 +1193,7 @@ class Resultado(BaseModel):
     incompleto: bool = False  # el tiempo que falta por contar podría cambiar el resultado
     dudoso: list[str] = []  # con otros trimestres sí se cumple: el de partida y el final
     revisado: bool = False  # la diferencia es tan pequeña que puede ser una revisión del INE
+    al_mes: list[Decimal] = []  # un salario anual repartido en 14 y en 12 pagas
     serie: Serie | None = None
     dato: Dato | None = None
     dicho: Dicho | None = None
@@ -1112,7 +1239,7 @@ def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
     no = lambda motivo, **k: Resultado(se_cumple=None, motivo=motivo, serie=serie, dicho=dicho, **k)  # noqa: E731
     if es_de_otro_lugar(frase, serie):
         return no("no es del lugar que dice la frase")
-    if es_de_otro_origen(frase, serie):
+    if es_de_otro_origen(frase, serie) or es_de_otro_grupo(frase, serie):
         return no("no es del grupo que dice la frase")
     signo = _signo(frase)
     if dicho.acumula:
@@ -1128,6 +1255,9 @@ def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
     if clase(dato.unidad, serie.nombre) != dicho.unidad:
         return no("usa otra unidad", dato=dato)
     real, n_dicho = dato.valor, dicho.valor
+    if pagas := _al_mes(frase, serie, real):
+        # No dice en cuántas pagas. Basta con que cuadre una de las dos; la respuesta enseña ambas.
+        real = min(pagas, key=lambda x: abs(x - n_dicho))
     if dicho.quiere_variacion:
         real *= signo  # "cayó más de un 5 %": se compara cuánto cae
     elif not serie.segura and (not real or not Decimal("0.2") < n_dicho / real < 5):
@@ -1142,7 +1272,16 @@ def _comparar(frase: str, dicho: Dicho, serie: Serie, ine: INE) -> Resultado:
     }[dicho.operador]
     if not ok and dicho.quiere_variacion and _puede_ser_revision(dicho, serie, real):
         return no("puede ser una revisión", dato=dato, revisado=True)
-    return Resultado(se_cumple=ok, motivo="", serie=serie, dato=dato, dicho=dicho)
+    return Resultado(se_cumple=ok, motivo="", serie=serie, dato=dato, dicho=dicho, al_mes=pagas)
+
+
+def _al_mes(frase: str, serie: Serie, anual: Decimal) -> list[Decimal]:
+    """La encuesta de salarios es anual y la gente habla de lo que cobra al mes."""
+    if serie.tabla.operacion != "EAES":
+        return []
+    if not re.search(r"\bal mes\b|\bmensual|cada mes", frase.lower()):
+        return []
+    return [(anual / n).quantize(Decimal("0.01")) for n in (14, 12)]
 
 
 def _puede_ser_revision(dicho: Dicho, serie: Serie, real: Decimal) -> bool:

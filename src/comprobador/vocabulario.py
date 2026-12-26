@@ -1,8 +1,9 @@
-"""Palabras que puede llevar una frase de demografía sin cambiar lo que mide.
+"""Palabras que puede llevar una frase sin cambiar lo que mide.
 
-En demografía, las reglas solo juzgan frases que no digan nada más que esto. Una palabra de fuera
-("tráfico", "edad media") cambia lo que se mide: la frase va al buscador, que pregunta. Así, si
-falta una palabra, el fallo es preguntar de más y no dar un veredicto con otra cifra.
+Las reglas solo juzgan frases que no digan nada más que esto. Una palabra de fuera
+("tráfico", "edad media", "acumulada") puede cambiar lo que se mide: la frase va al buscador, que
+pregunta. Así, si falta una palabra, el fallo es preguntar de más y no dar un veredicto con otra
+cifra.
 """
 
 from .buscar import palabras
@@ -34,4 +35,32 @@ anterior frente respecto comparación tras entre país países españa española
 europea unión alemania francia nuestro nuestra también solo además todo todos toda todas cada
 otro otra nuevo nuevos nuevas según ine eurostat datos
 """
+# Paro, precios, PIB y vivienda. «Nuevo» y «primero» no están: la vivienda nueva es otra cifra.
+ECONOMIA = """
+paro parado parados parada desempleo desempleado desempleados tasa inflación ipc ipca precio precios
+consumo consumidores coste vida pib producto interior bruto economía económico crecimiento vivienda
+casa casas piso pisos población personas español
+"""
+# Palabras que dan el tono o la forma de medir la cifra general, no otra cifra.
+SIN_PESO = """
+media general interanual anual trimestral mensual dato conocer conocido conocemos hemos publicado
+confirma confirmado entorno torno ronda rondar aproximado cercano prácticamente superó superan
+duplicar duplicó triplicar triplicó llega llegó entra entró hace ciento punto puntos
+porcentual porcentuales tenemos encima debajo comprar cerrar cerró negativo negativa rojos
+alivio tregua respiro dan vuelve volvió acabamos acaba
+acabó termina terminó sigue siguen continúa
+"""
+# Con qué se compara y quién gobernaba: no cambian la cifra.
+COMPARAR_Y_CONTEXTO = """
+alto alta altos altas bajo baja inferior superior elevado elevada igual medio medios pasó pasa
+décima décimas dígito dígitos movió mueve siendo seguir recortar recortó recorta rebasar rebasa
+rondan rondaba era está están estaba estamos epa vez pandemia covid crisis techo encuentra
+francés francesa franceses roza dobla frena frenan
+gobierno gobierna gobiernan gobernar gobernamos ustedes nosotros llegada llegaron presidente
+moncloa sánchez pedro rajoy socialista socialistas sanchismo populares
+"""
+_NO_EN_ECONOMIA = "primer primero segundo tercer nuevo nueva nuevos nuevas otro otra parte"
+VOCABULARIO_ECONOMIA = set(
+    palabras(ECONOMIA + SIN_PESO + COMPARAR_Y_CONTEXTO + CANTIDAD_Y_CAMBIO + TIEMPO_Y_LUGAR)
+) - set(palabras(_NO_EN_ECONOMIA))
 VOCABULARIO = set(palabras(TEMA + CANTIDAD_Y_CAMBIO + TIEMPO_Y_LUGAR))

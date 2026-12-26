@@ -87,11 +87,16 @@ def datos_en_fecha(datos: Instantanea, ine: INEEnFecha) -> Instantanea:
     topes = {}
 
     def habia_salido(clave: tuple[str, str, str, str]) -> bool:
-        nombre, _, variacion, cuando = clave
+        nombre, geo, variacion, cuando = clave
         indicador = Indicador(nombre)
         anio, _, periodo = cuando.partition("-")
         if not periodo and indicador in DE_EUROSTAT:
-            return date(int(anio) + 1, *EUROSTAT_SALE[indicador]) <= ine.fecha
+            if date(int(anio) + 1, *EUROSTAT_SALE[indicador]) <= ine.fecha:
+                return True
+            # El dato español de Eurostat es el del INE, que lo publica antes, a finales de enero.
+            if indicador != Indicador.PIB or geo != "ES":
+                return False
+            periodo = "T4"
         codigo = fijas.SERIES[indicador, variacion][0]
         if codigo not in topes:
             topes[codigo] = ine.publicado_hasta(codigo)

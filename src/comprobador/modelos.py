@@ -83,6 +83,7 @@ class Afirmacion(BaseModel):
     valor: Decimal | None = None
     referencia: Punto | None = None
     factor: Decimal = Decimal(1)
+    aproximada: bool = False  # "ronda el 10 %"
 
     @model_validator(mode="after")
     def _un_solo_termino(self):

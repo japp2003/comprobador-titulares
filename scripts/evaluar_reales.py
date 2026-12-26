@@ -22,7 +22,7 @@ from evaluar_series import DATOS, INEGuardado, elector, lector, medidor, redacto
 
 from comprobador.agente import DESDE_CUANDO, Agente
 from comprobador.arranque import datos
-from comprobador.chat import Mensaje
+from comprobador.chat import ES_ESO, Mensaje
 from comprobador.rag import Semantico, SemanticoConceptos
 
 
@@ -54,6 +54,11 @@ def comprobar(
     resultado = r.veredicto or r.tipo
     print(f"{sangria}chat: {resultado} | {r.texto[:230]}")
     if r.tipo == "confirmar":
+        if r.texto == ES_ESO:
+            print(f"{sangria}  lee: {r.opciones[0]}")
+            r = agente.confirmar(r.hilo, 1)
+            print(f"{sangria}  si se confirma: {r.veredicto} | {r.texto[:230]}")
+            return ["lectura fija"]
         estado = agente.grafo.get_state({"configurable": {"thread_id": r.hilo}}).values
         salidas = {True: "correcto", False: "falso", None: "no juzga"}
         for nombre, o in zip(r.opciones, estado["opciones"], strict=True):

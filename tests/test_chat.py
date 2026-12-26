@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from comprobador import extraer
-from comprobador.chat import Mensaje, juzgar, responder
+from comprobador.chat import Mensaje, confirmar, juzgar, responder
 from comprobador.eurostat import Instantanea
 from comprobador.extraer import Ficha, FichaRevisada, ModeloNoDisponible, leer, quitar_inventos
 from comprobador.modelos import Operador
@@ -143,6 +143,8 @@ def test_la_aclaracion_llega_al_modelo(datos):
 
     hilo = [("usuario", "El paro fue del 11,4 %"), ("chat", "¿País?"), ("usuario", "España, 2024")]
     r = responder([Mensaje(de=d, texto=t) for d, t in hilo], datos, lector)
+    assert r.tipo == "confirmar" and r.veredicto is None
+    r = confirmar(r.hilo, 1)
     assert r.veredicto == "correcto" and r.fuentes
     assert "Titular: El paro" in visto[0] and "Respuesta: España, 2024" in visto[0]
 

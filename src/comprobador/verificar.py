@@ -6,6 +6,8 @@ from .eurostat import Instantanea
 from .modelos import RECUENTOS, Afirmacion, Operador
 
 TOLERANCIA_FACTOR = Decimal("0.10")
+# «Ronda el 10 %» vale de 9 a 11. Es una decisión, la misma que para «el doble».
+TOLERANCIA_APROXIMADA = Decimal("0.10")
 
 
 def tolerancia_recuento(dicho: Decimal) -> Decimal:
@@ -23,8 +25,10 @@ def _tolerancia(a: Afirmacion, objetivo: Decimal) -> Decimal:
     if a.valor is None:
         return abs(objetivo) * TOLERANCIA_FACTOR
     if a.indicador in RECUENTOS:
-        return tolerancia_recuento(a.valor)
-    return Decimal(1).scaleb(a.valor.as_tuple().exponent) / 2
+        exacta = tolerancia_recuento(a.valor)
+    else:
+        exacta = Decimal(1).scaleb(a.valor.as_tuple().exponent) / 2
+    return max(exacta, abs(a.valor) * TOLERANCIA_APROXIMADA) if a.aproximada else exacta
 
 
 def se_cumple(a: Afirmacion, datos: Instantanea) -> tuple[bool, str]:

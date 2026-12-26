@@ -113,6 +113,48 @@ def fuente(i: Indicador, p: Punto) -> str:
     return "el INE" if p.periodo or i in RECUENTOS or i in PORCENTAJES else "Eurostat"
 
 
+MIDE = {
+    Indicador.PARO: "Tasa de paro",
+    Indicador.INFLACION: "Inflación: cuánto suben los precios en un año",
+    Indicador.VIVIENDA: "Cuánto sube la vivienda en un año",
+    Indicador.PIB: "Crecimiento del PIB",
+    Indicador.POBLACION: "Habitantes, de cualquier nacionalidad",
+    Indicador.EXTRANJEROS: "Personas con nacionalidad extranjera",
+    Indicador.NACIDOS_FUERA: "Personas nacidas en el extranjero",
+    Indicador.PCT_EXTRANJEROS: "Porcentaje de población con nacionalidad extranjera",
+    Indicador.PCT_NACIDOS_FUERA: "Porcentaje de población nacida en el extranjero",
+    Indicador.INMIGRACION: "Todas las llegadas desde el extranjero",
+    Indicador.SALDO_MIGRATORIO: "Llegadas menos salidas al extranjero",
+    Indicador.NACIMIENTOS: "Nacimientos",
+    Indicador.DEFUNCIONES: "Defunciones",
+}
+# Comparar dos tasas no es acumular: «la inflación ha subido un 22 % desde 2018» suele querer decir
+# los precios, y aquí se tiene que ver la diferencia.
+CAMBIA = {
+    Indicador.INFLACION: "Cuánto cambia la inflación, no cuánto han subido los precios",
+    Indicador.VIVIENDA: "Cuánto cambia el ritmo al que sube la vivienda, no su precio",
+    Indicador.PIB: "Cuánto cambia el ritmo al que crece el PIB, no el PIB",
+}
+
+
+def lectura(i: Indicador, puntos: list[Punto], compara: bool = False) -> tuple[str, str]:
+    """Qué dato se va a mirar y de cuándo, sin decir cuánto vale."""
+    que = MIDE[i]
+    if i == Indicador.PIB and puntos[0].periodo:
+        trimestral = puntos[0].variacion == "trimestral"
+        que += " frente al trimestre anterior" if trimestral else " frente a un año antes"
+    sitios = dict.fromkeys(NOMBRES[p.geo] for p in puntos)
+    if compara and len(sitios) == 1:
+        que = CAMBIA.get(i) or f"Cuánto cambia entre dos fechas: {que[0].lower() + que[1:]}"
+    fechas = [
+        fecha(p, i).removeprefix("en ")
+        for p in sorted({p.fecha: p for p in puntos}.values(), key=lambda p: p.fecha)
+    ]
+    cuando = f"De {fechas[0]} a {fechas[1]}" if len(fechas) > 1 else f"Dato de {fechas[0]}"
+    cuando = cuando.replace("e el ", "el ").replace(" a el ", " al ")
+    return f"{que} ({' y '.join(sitios)})", cuando
+
+
 def _misma_frase(i: Indicador, a: Punto, b: Punto, v: Decimal) -> str:
     """El segundo dato sin repetir el sujeto: «y en 2020, del 15,5 %»."""
     partes = [fecha(b, i)] if a.fecha != b.fecha else []
@@ -142,6 +184,7 @@ class Dice(NamedTuple):
     texto: str
     antes: str = ""  # el cálculo que hace falta para entenderlo
     redondeo: bool = False
+    aproximada: bool = False
 
 
 def concluir(ok: bool, *partes: Dice) -> str:
@@ -149,7 +192,9 @@ def concluir(ok: bool, *partes: Dice) -> str:
     dice = " y ".join(dict.fromkeys(p.texto for p in partes))
     dice = dice.replace(" y habla de ", " y de ")
     final = "así que se cumple" if ok else "así que no se cumple"
-    if ok and any(p.redondeo for p in partes):
+    if ok and any(p.redondeo and p.aproximada for p in partes):
+        final += ": la da como aproximada y se aleja menos de un 10 %"
+    elif ok and any(p.redondeo for p in partes):
         final += ", contando el redondeo"
     return f"{antes}La frase {dice}, {final}."
 
@@ -158,7 +203,14 @@ def _lejos(real: Decimal, dicho: Decimal) -> bool:
     return abs(real - dicho) > abs(dicho) * Decimal("0.005")
 
 
-def frente_a_cifra(i: Indicador, real: Decimal, dicho: Decimal, operador: Operador) -> Dice:
+def frente_a_cifra(
+    i: Indicador, real: Decimal, dicho: Decimal, operador: Operador, aproximada: bool = False
+) -> Dice:
+    dice = _frente_a_cifra(i, real, dicho, operador)
+    return dice._replace(aproximada=aproximada)
+
+
+def _frente_a_cifra(i: Indicador, real: Decimal, dicho: Decimal, operador: Operador) -> Dice:
     mas = MAS_MENOS[operador]
     redondeo = not mas and _lejos(real, dicho)
     if i in RECUENTOS:
@@ -264,7 +316,11 @@ def de_serie(r: Resultado) -> str:
     texto = f"Según el INE, {_cuando(dato.periodo)} el dato de {nombre} fue {de} {valor}."
     if r.dicho is None:
         return texto
-    dicho = r.dicho
+    dicho, real = r.dicho, dato.valor
+    if r.al_mes:
+        catorce, doce = r.al_mes
+        texto = texto[:-1] + f" al año: {cifra(catorce)} al mes en 14 pagas o {cifra(doce)} en 12."
+        real = min(r.al_mes, key=lambda x: abs(x - dicho.valor))
     antes = {"mas": "más de ", "menos": "menos de ", "igual": ""}[dicho.operador]
     cantidad = {
         "porcentaje": f"un {cifra(dicho.valor)} %",
@@ -272,7 +328,8 @@ def de_serie(r: Resultado) -> str:
     }.get(dicho.unidad) or con_unidad(dicho.valor, dicho.unidad)
     dice = Dice(
         f"habla de {antes}{cantidad}",
-        redondeo=not antes and _lejos(abs(dato.valor), abs(dicho.valor)),
+        redondeo=not antes and _lejos(abs(real), abs(dicho.valor)),
+        aproximada=dicho.aproximada,
     )
     if r.revisado:
         return f"{texto} La frase {dice.texto}. {REVISION}"

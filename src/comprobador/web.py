@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from . import chat as reglas
 from .arranque import abrir_agente, datos, ine
 from .chat import Mensaje, Respuesta, responder
 from .extraer import ModeloNoDisponible
@@ -52,9 +53,7 @@ class Confirmacion(BaseModel):
 @app.post("/api/confirmar")
 def confirmar(c: Confirmacion) -> Respuesta:
     try:
-        if agente is None:
-            raise KeyError(c.hilo)
-        return agente.confirmar(c.hilo, c.opcion)
+        return (agente or reglas).confirmar(c.hilo, c.opcion)
     except KeyError as e:
         raise HTTPException(404, "Esa comprobación ya no existe. Escribe la frase otra vez.") from e
 

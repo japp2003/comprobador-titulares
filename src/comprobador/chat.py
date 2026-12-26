@@ -1,5 +1,6 @@
 """Una vuelta de chat: leer, preguntar lo que falte, hacer la cuenta y citar la fuente."""
 
+import uuid
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -60,6 +61,35 @@ class Respuesta(BaseModel):
     opciones: list[str] = []  # series entre las que elegir, o las partes de la frase
     hilo: str | None = None  # comprobación que espera esa elección
     dato: float | None = None  # el valor oficial de la serie elegida por el agente
+    lectura: str | None = None  # qué ha comparado una regla fija; hay que confirmarlo antes
+    rechazo: str = "Ninguna"  # lo que dice el botón de no aceptar
+
+
+ES_ESO = "Esto es lo que voy a comparar. ¿Es lo que dice tu frase?"
+NO_ES_ESO = (
+    "Entonces no la juzgo. Escríbela otra vez diciendo de qué año es y qué mide la cifra, "
+    "y lo intento de nuevo."
+)
+
+
+def pedir_confirmacion(r: Respuesta, hilo: str) -> Respuesta:
+    """Lo que se enseña en vez del veredicto: qué se compara, sin el dato ni si se cumple."""
+    return Respuesta(
+        tipo="confirmar", texto=ES_ESO, opciones=[r.lectura], hilo=hilo, rechazo="No, es otra cosa"
+    )
+
+
+# Sin el agente no hay grafo que se pare: los veredictos por confirmar esperan aquí.
+_en_espera: dict[str, Respuesta] = {}
+MAX_EN_ESPERA = 100
+
+
+def confirmar(hilo: str, opcion: int) -> Respuesta:
+    """El veredicto que esperaba. KeyError si ya no existe o la opción no es válida."""
+    if opcion not in (0, 1):
+        raise KeyError(hilo)
+    r = _en_espera.pop(hilo)
+    return r if opcion else _no(NO_ES_ESO)
 
 
 def _no(texto: str) -> Respuesta:
@@ -103,7 +133,14 @@ def responder(
     conversacion, dicho = preparar(mensajes)
     if fecha := valida(fecha):
         datos = datos_en_fecha(datos, INEEnFecha(ine or INE(), fecha))
-    return con_fecha(juzgar(quitar_inventos(lector(conversacion), dicho), datos), fecha)
+    r = con_fecha(juzgar(quitar_inventos(lector(conversacion), dicho), datos), fecha)
+    if not r.lectura:
+        return r
+    hilo = uuid.uuid4().hex
+    while len(_en_espera) >= MAX_EN_ESPERA:
+        del _en_espera[next(iter(_en_espera))]
+    _en_espera[hilo] = r
+    return pedir_confirmacion(r, hilo)
 
 
 def con_fecha(r: Respuesta, fecha: date | None) -> Respuesta:
@@ -179,6 +216,9 @@ def con_tablas(r: Respuesta, tablas: list[Tabla], buscado: bool = False) -> Resp
 def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
     if f.detalle:
         return _no(f"Solo tengo las series generales y la frase habla de {f.detalle}.")
+    if f.tema_dudoso:
+        raras = " ni ".join(f"«{p}»" for p in f.sin_reconocer[:3])
+        return _no(f"No entiendo {raras} y puede cambiar lo que mide la cifra. Prueba sin eso.")
     if f.indicador == "otro":
         return _no("Por ahora compruebo paro, inflación, PIB, vivienda, población y migraciones.")
     if f.forma == "otra":
@@ -260,6 +300,7 @@ def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
             falta = falta or e
     if not resultados:
         return _no("No tengo el dato de esa fecha o ese país en mi copia de Eurostat y el INE.")
+    lectura = _lectura(resultados, relacion)
     # Si el titular admite dos lecturas, basta con que una se cumpla, pero se dice cuál.
     buenos = [r for r in resultados if r.ok] or resultados
     ok = buenos[0].ok
@@ -288,6 +329,7 @@ def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
                 tipo="veredicto",
                 veredicto=Veredicto.NO_COMPROBABLE,
                 posible_revision=True,
+                lectura=lectura,
                 texto=f"{actual} Pero el PIB se revisa: la cifra pudo ser correcta al "
                 "publicarse, y no guardo los datos de entonces.",
                 cuenta="; ".join(r.cuenta for r in buenos),
@@ -300,6 +342,7 @@ def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
                 tipo="veredicto",
                 veredicto=Veredicto.NO_COMPROBABLE,
                 posible_revision=True,
+                lectura=lectura,
                 texto=f"{_redactar(buenos).replace('no se cumple', 'no coincide')} {duda}",
                 cuenta="; ".join(r.cuenta for r in buenos),
                 supuestos=supuestos,
@@ -307,6 +350,7 @@ def juzgar(f: FichaRevisada, datos: Instantanea) -> Respuesta:
             )
     return Respuesta(
         tipo="veredicto",
+        lectura=lectura,
         veredicto=Veredicto.CORRECTO if ok else Veredicto.FALSO,
         texto=_redactar(buenos),
         cuenta="; ".join(r.cuenta for r in buenos),
@@ -342,6 +386,14 @@ class Cuenta(NamedTuple):
     puntos: list[Punto]
     nombre: str
     indicador: Indicador
+
+
+def _lectura(cuentas: list[Cuenta], compara: bool) -> str:
+    """Todas las lecturas que se han probado, no solo la que se cumple: decirlo sería una pista."""
+    leidas = [redactar.lectura(c.indicador, c.puntos, compara) for c in cuentas]
+    que, cuando = (" o ".join(dict.fromkeys(x)) for x in zip(*leidas, strict=True))
+    fuente = redactar.fuente(cuentas[0].indicador, cuentas[0].puntos[0])
+    return f"{que} | {cuando} | {fuente.removeprefix('el ')}"
 
 
 def _redactar(cuentas: list[Cuenta]) -> str:
@@ -456,9 +508,17 @@ def _cuenta(
         )
 
     def nivel(punto: Punto, valor: Decimal, operador: Operador) -> tuple[bool, str, Dice]:
-        a = Afirmacion(indicador=indicador, sujeto=punto, operador=operador, valor=valor)
+        a = Afirmacion(
+            indicador=indicador,
+            sujeto=punto,
+            operador=operador,
+            valor=valor,
+            aproximada=f.aproximada,
+        )
         real = datos.dato(indicador, punto)
-        return *se_cumple(a, datos), redactar.frente_a_cifra(indicador, real, valor, operador)
+        return *se_cumple(a, datos), redactar.frente_a_cifra(
+            indicador, real, valor, operador, f.aproximada
+        )
 
     def frente_a_ref(operador: Operador, factor: Decimal = Decimal(1)) -> tuple[bool, str, Dice]:
         a = Afirmacion(

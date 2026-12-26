@@ -8,12 +8,14 @@ modelo las puede descartar y el usuario elige.
 import re
 
 from .buscar import Tabla
-from .series import Dicho, Serie
+from .series import Dicho, Serie, es_de_otro_grupo
 
 IPC = ("IPC", "Índice de Precios de Consumo (IPC)")
 _EPA_EDAD = "Tasas de paro por distintos grupos de edad, sexo y comunidad autónoma"
 _ACTIVOS = r"(?:personas|población) activas?\b"
 EPA = ("EPA", "Encuesta de Población Activa (EPA)")
+EAES = ("EAES", "Encuesta Anual de Estructura Salarial")
+ECV = ("ECV", "Encuesta de Condiciones de Vida (ECV)")
 # Patrón, código, nombre, operación, tabla, su número y unidad.
 _EJECUCIONES = ("EH", "Estadística sobre Ejecuciones Hipotecarias")
 CONCRETAS = [
@@ -138,7 +140,7 @@ CONCRETAS = [
         r"salari|sueldo",
         "EAES417",
         "Ambos sexos. Total. Dato base. Total Nacional. Salario medio bruto.",
-        ("EAES", "Encuesta Anual de Estructura Salarial"),
+        EAES,
         "Sexo y nacionalidad",
         28202,
         "Euros",
@@ -238,7 +240,8 @@ CONCRETAS = [
         "Empresas",
     ),
     (
-        r"^(?=.*\bturistas\b)(?=.*\bgast)(?!.*(?:\bmedio|diari|al día|cada|estancia))",
+        r"^(?=.*(?:\bturistas\b|turismo (?:internacional|extranjero)))"
+        r"(?=.*(?:\bgast|\bingres|\bdivisas))(?!.*(?:\bmedio|diari|al día|cada|estancia))",
         "FREG647",
         "Turista. Gasto total. Total Nacional.",
         ("EG", "Encuesta de Gasto Turístico"),
@@ -247,7 +250,9 @@ CONCRETAS = [
         "Euros",
     ),
     (
-        r"^(?!.*\bgast).*\bturistas\b(?! (?:nacional|español|residentes))",
+        r"^(?!.*(?:\bgast|\bingres|\bdivisas))"
+        r".*(?:\bturistas\b(?! (?:nacional|español|residentes))"
+        r"|\bvisitantes (?:internacional|extranjer))",
         "FREG651",
         "Turistas extranjeros. Turista. Total Nacional.",
         ("FR", "Estadística de Movimientos Turísticos en Fronteras (FRONTUR)"),
@@ -291,6 +296,18 @@ CONCRETAS = [
         EPA,
         _EPA_EDAD,
         75803,
+        "Porcentaje",
+    ),
+    (
+        # El buscador solo daba la de «pobreza o exclusión», que es otra cifra.
+        r"^(?!.*(?:exclusión|arope|infantil|niñ|menores|jóvenes|mayores|mujer|hombre|inquilin"
+        r"|alquiler|trabajador|ocupad|parad|extranjer|severa|extrema|energétic))"
+        r"(?=.*(?:tasa|riesgo) de pobreza)",
+        "ECV4740",
+        "Ambos sexos. Total. Total Nacional. Tasa de riesgo de pobreza. Base 2013.",
+        ECV,
+        "Tasa de riesgo de pobreza por edad y sexo.",
+        9958,
         "Porcentaje",
     ),
     (
@@ -444,25 +461,187 @@ SUELTAS = [
         6064,
         "Puestos",
     ),
+    # «Pobre» puede ser las dos cosas, y se llevan más de diez puntos: se ofrecen las dos.
+    (
+        r"(?=.*(?:\binquilin|de alquiler\b))(?=.*\bpobre)(?!.*exclusión)",
+        ("ECV6556",),
+        "Alquiler a precio de mercado. Tasa de riesgo de pobreza.",
+        ECV,
+        "Tasa de riesgo de pobreza por régimen de tenencia de la vivienda",
+        59960,
+        "Porcentaje",
+    ),
+    # El INE sigue publicando la definición de 2020 junto a la actual, y no dan lo mismo.
+    *(
+        (
+            r"(?=.*(?:\binquilin|de alquiler\b))(?=.*\bpobre)",
+            (codigo,),
+            "Alquiler a precio de mercado. Tasa de riesgo de pobreza o exclusión social (AROPE).",
+            ECV,
+            f"Riesgo de pobreza o exclusión social ({cual}) por régimen de tenencia de la vivienda",
+            tabla,
+            "Porcentaje",
+        )
+        for codigo, cual, tabla in (
+            ("ECV8976", "definición actual, Europa 2030", 60263),
+            ("ECV9064", "definición anterior, Europa 2020", 61790),
+        )
+    ),
+    (
+        rf"{_TODOS}.*(?:mediana (?:salarial|de (?:los )?(?:salario|sueldo))"
+        r"|(?:salario|sueldo) median)",
+        ("EAES738",),
+        "Ambos sexos. Total Nacional. Dato base. Mediana.",
+        EAES,
+        "Medias y percentiles por sexo y CCAA",
+        80180,
+        "Euros",
+    ),
+    (
+        rf"{_TODOS}.*(?:salario|sueldo) medio",
+        ("EAES417",),
+        "Ambos sexos. Total. Dato base. Total Nacional. Salario medio bruto.",
+        EAES,
+        "Sexo y nacionalidad",
+        28202,
+        "Euros",
+    ),
 ]
+
+
+# El empleo de un grupo. Sirven para un dato suelto y para comparar fechas. Quedan fuera las frases
+# que juntan dos grupos («mujeres en la industria»): para eso, el buscador.
+_OCUPADOS = (
+    r"(?=.*(?:\bemple[oa]|ocupad[oa]s|trabaj|puestos))(?!.*(?:\bparo\b|parad[oa]s|desemple))"
+)
+_SEXO = r"(?!.*(?:mujer|hombre|jóvenes|juvenil|extranjer|inmigra|temporal|indefinid|salari|sueldo))"
+_SECTORES = "Ocupados por sexo y sector económico. Valores absolutos"
+_SIN_SECTOR = r"(?!.*(?:públic|privad|industri|construcci|agricultur|servicios))"
+_RESTO = r"(?!.*(?:jóvenes|juvenil|extranjer|inmigra|temporal|indefinid|salari|sueldo))"
+GRUPOS = [
+    (
+        rf"^{_OCUPADOS}{_SEXO}(?!.*privad)(?=.*(?:emple\w*|trabajador\w*|ocupad\w*|sector) públic)",
+        "EPA399407",
+        "Ocupados. Total Nacional. Ambos sexos. Asalariado sector público. Valor absoluto.",
+        "Ocupados por sexo y tipo de sector (público o privado)",
+        65183,
+    ),
+    (
+        # El INE lo llama «asalariado», pero es todo lo que no es público: 22,85 − 3,74 millones.
+        rf"^{_OCUPADOS}{_SEXO}(?!.*públic)(?=.*(?:emple\w*|trabajador\w*|ocupad\w*|sector) privad)",
+        "EPA413946",
+        "Ocupados. Sector privado, con autónomos.",
+        "Ocupados por sexo y tipo de sector (público o privado)",
+        65183,
+    ),
+    *(
+        (
+            rf"^{_OCUPADOS}{_SEXO}(?=.*{patron})",
+            codigo,
+            f"Total Nacional. Ocupados. Ambos sexos. {nombre}. Valor absoluto.",
+            _SECTORES,
+            65354,
+        )
+        for patron, codigo, nombre in (
+            (r"(?:agricultura|sector agrari)", "EPA443051", "Agricultura"),
+            (r"(?:\bindustria\b|sector industrial)", "EPA443052", "Industria"),
+            (r"construcción", "EPA443053", "Construcción"),
+            (r"sector servicios", "EPA443054", "Servicios"),
+        )
+    ),
+    (
+        r"(?:trabajador\w*|ocupad\w*|emplead\w*) (?:extranjer|inmigra|migrant)\w+"
+        r"(?!.*(?:mujer|hombre|jóvenes|industri|construcci|agricultur|afiliad|cotiz))",
+        "EPA442564",
+        "Ocupados. Ambos sexos. Total Nacional. Extranjera: Total. Valor absoluto.",
+        "Ocupados por nacionalidad, sexo y comunidad autónoma",
+        65309,
+    ),
+    (
+        rf"^{_OCUPADOS}{_RESTO}{_SIN_SECTOR}(?=.*\bmujeres\b)(?!.*\bhombres\b)",
+        "EPA387960",
+        "Total Nacional. Ocupados. Mujeres. Total. Valor absoluto.",
+        "Ocupados por grupo de edad, sexo y comunidad autónoma. Valores absolutos",
+        65302,
+    ),
+    (
+        rf"^{_OCUPADOS}{_RESTO}{_SIN_SECTOR}(?=.*\bhombres\b)(?!.*\bmujeres\b)",
+        "EPA387880",
+        "Total Nacional. Ocupados. Hombres. Total. Valor absoluto.",
+        "Ocupados por grupo de edad, sexo y comunidad autónoma. Valores absolutos",
+        65302,
+    ),
+]
+
+
+def _grupos(t: str) -> list[Serie]:
+    return [
+        Serie(
+            codigo=codigo,
+            nombre=nombre,
+            tabla=Tabla(operacion=EPA[0], nombre_operacion=EPA[1], tabla=tabla, ids=[n]),
+            unidad="Personas",
+        )
+        for patron, codigo, nombre, tabla, n in GRUPOS
+        if re.search(patron, t)
+    ]
 
 
 def sueltas(frase: str, dicho: Dicho) -> list[Serie]:
     """Como `principales`, para frases con un solo dato."""
-    return [
+    if dicho.acumula or dicho.es_cambio:
+        return []
+    grupos = _grupos(frase.lower()) if dicho.unidad == "recuento" else []
+    return grupos + [
         Serie(
             codigo=codigos[0],
             nombre=nombre,
             tabla=Tabla(operacion=op[0], nombre_operacion=op[1], tabla=tabla, ids=[n]),
             unidad=unidad,
-            segura=True,
+            segura=op is not EAES,  # «2.000 euros» sin decir «al mes» no es un salario anual
         )
         for patron, codigos, nombre, op, tabla, n, unidad in SUELTAS
         if re.search(patron, frase.lower())
         and (dicho.unidad == "porcentaje") == (unidad == "Porcentaje")
-        and not dicho.acumula
-        and not dicho.es_cambio
     ]
+
+
+# La cifra general de cada tema, como la usan las reglas fijas. Si a una frase solo le sobra una
+# palabra que no conozco, se ofrece junto a lo que encuentre el buscador, sin saltarse su filtro.
+_GENERALES = {
+    "paro": ("EPA452434", f"{_PARO} Total.", EPA, _EPA_EDAD, 75803),
+    "inflacion": (
+        "IPC290750",
+        "Nacional. Índice general. Variación anual.",
+        IPC,
+        "Índices nacionales: general y de grupos ECOICOP ver.2",
+        76125,
+    ),
+    "pib": (
+        "CNTR6654",
+        "Producto interior bruto a precios de mercado. Variación anual. Volumen encadenado.",
+        ("CNTR2010", "Contabilidad Nacional Trimestral de España"),
+        "PIB pm Oferta (Indices de volumen encadenado)",
+        67822,
+    ),
+    "vivienda": (
+        "IPV1376",
+        "Nacional. General. Variación anual.",
+        ("IPV", "Índice de Precios de Vivienda (IPV)"),
+        "Índices por CCAA: general, vivienda nueva y de segunda mano. Trimestrales",
+        80270,
+    ),
+}
+
+
+def general(tema: str | None, dicho: Dicho) -> list[Serie]:
+    if tema not in _GENERALES or dicho.acumula or dicho.unidad != "porcentaje":
+        return []
+    if tema == "paro" and dicho.es_cambio:
+        return []  # «el paro sube un 5 %» no es la tasa
+    codigo, nombre, op, tabla, n = _GENERALES[tema]
+    t = Tabla(operacion=op[0], nombre_operacion=op[1], tabla=tabla, ids=[n])
+    return [Serie(codigo=codigo, nombre=nombre, tabla=t, unidad="Porcentaje")]
 
 
 # Las otras copias de estas series: la misma cifra en otra tabla.
@@ -493,6 +672,7 @@ def principales(frase: str) -> list[Serie]:
         )
         for _, codigo, nombre, op, tabla, n, unidad in filas
     ]
+    concretas = [s for s in _grupos(t) + concretas if not es_de_otro_grupo(frase, s)]
     return concretas + (_llegadas() if _llegan_personas(t) else [])
 
 

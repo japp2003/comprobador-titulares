@@ -22,7 +22,7 @@ from pathlib import Path
 from comprobador import agente as modulo
 from comprobador import extraer, series
 from comprobador.agente import Agente
-from comprobador.chat import Mensaje
+from comprobador.chat import ES_ESO, Mensaje
 from comprobador.eurostat import Instantanea
 from comprobador.evaluar import wilson
 from comprobador.rag import Semantico, SemanticoConceptos
@@ -79,8 +79,8 @@ NOTAS = (
 
 def calificar(caso: dict, r, version: Agente) -> str:
     """Mira si entre las series que propone está la que da la cifra oficial."""
-    if r.veredicto in ("correcto", "falso"):
-        # Lo ha juzgado con una serie fija. Aquí ninguna frase es de esas.
+    if r.texto == ES_ESO:
+        # Quiere juzgarla con una serie fija. Aquí ninguna frase es de esas.
         return "ERROR"
     if r.tipo != "confirmar":
         return "calla bien" if caso["veredicto"] == "no_comprobable" else "no propone"
