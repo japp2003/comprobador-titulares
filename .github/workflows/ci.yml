@@ -1,0 +1,25 @@
+# Estilo y tests en cada subida. No usa Ollama, la base de datos ni el INE: los tests los simulan.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # Con rag y mcp: sin ellos, los tests del agente y del servidor se saltarían sin avisar.
+      - run: pip install -e ".[dev,rag,mcp]"
+      - run: ruff check .
+      - run: pytest -q

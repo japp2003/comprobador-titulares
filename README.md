@@ -72,7 +72,7 @@ modelo ponga sin que estén en el texto.
 - [x] Medir con frases reales: diez medidas
 - [x] Confirmar siempre antes de juzgar
 - [ ] Medir los 30 titulares etiquetados
-- [ ] CI
+- [ ] CI: `ruff` y los tests en cada subida. Está escrita y sus pasos, probados en local; falta verla en GitHub
 - [x] INE como segunda fuente: meses y trimestres de España
 - [x] RAG con PostgreSQL y pgvector sobre el catálogo de tablas del INE
 - [ ] Notas metodológicas para detectar lo engañoso
@@ -732,3 +732,7 @@ carpeta pide permiso para arrancarlo. En otro asistente, con la ruta completa al
 - "Casi el doble" admite un ±10 %. Es una decisión, no una verdad.
 - De Eurostat solo hay datos anuales de 2019 a 2025 para España, la UE, Alemania y Francia, y no todos los
   indicadores en todos los países.
+
+## Licencia
+
+El código, [MIT](LICENSE). Los datos son del INE y de Eurostat, con sus propias condiciones de uso.

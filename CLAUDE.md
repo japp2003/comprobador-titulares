@@ -229,8 +229,8 @@ python -m comprobador E03 E21
       países y 30 son de otro organismo. Fallos: R15 (regla fija de vivienda juzga otra cosa), series
       acabadas (salario de 2022) y frases con varias cifras. Los dos primeros, corregidos después de medir.
 
-- [ ] Falta `.github/workflows/ci.yml`: no se pudo copiar a esta carpeta. Propón al autor uno que
-      ejecute `ruff check .` y `pytest -q` en cada push, y créalo si lo aprueba.
+- [ ] `.github/workflows/ci.yml` creado el 2026-12-26 con el permiso del autor: `ruff check .` y `pytest -q`. Probado en una copia
+      limpia y sin red, pero en el Mac: falta verlo en GitHub (Linux) cuando se publique.
 - [x] `python scripts/actualizar_datos.py` contra la API real, 2026-12-23: 77 valores, 0 cambios.
       Enseña los cambios al autor antes de usar `--guardar`.
 - [ ] Etiquetado ciego. El autor rellena `datos/etiquetado_ciego.csv` (ids barajados: cruza por el
