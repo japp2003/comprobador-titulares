@@ -41,6 +41,7 @@ Servidor MCP hecho y probado con el cliente de Python y, con dos frases, desde C
 | `.mcp.json` | Conecta el servidor a Claude Code. Usa `.venv/bin/python` |
 | `src/comprobador/fechas.py` | Deja solo los datos publicados el día en que se dijo la frase |
 | `tests/test_confirmar.py` | Exige que ningún veredicto salga sin confirmar |
+| `Dockerfile`, `compose.yaml` | Todo con `docker compose up --build` y Ollama abierto |
 | `src/comprobador/arranque.py` | Datos y agente que comparten la página y el servidor MCP |
 | `src/comprobador/eurostat.py` | Instantánea local y descarga de la API |
 | `src/comprobador/ine.py`, `datos/ine.json` | Economía, población y migraciones de España, desde 2002 |
@@ -177,6 +178,10 @@ python -m comprobador E03 E21
 53. **Ningún veredicto sale sin confirmar** (2026-12-26, aprobado por el autor): también los de las series fijas (nodo `entender`,
    `Respuesta.lectura`). Se dice qué se compara y de cuándo, nunca el dato ni si se cumple. Con «No, es otra cosa» busca otra serie si la
    frase dice el año; si no, se calla. No mejora el acierto: hace visible el error. Si se añade una serie fija, ponle texto en `redactar.MIDE`.
+
+54. **Docker: tres contenedores y Ollama fuera** (`compose.yaml`, 2026-12-26). En un Mac los contenedores no usan la GPU. La base no abre
+   puertos y por eso va sin contraseña; la página solo se ve desde el ordenador. `preparar` crea los vectores solo si faltan
+   (`rag.completa`). En el Mac del autor no hay Docker: se prueba en la CI con `tests/ollama_falso.py` y `tests/humo.sh`.
 
 ## Pendiente antes de seguir
 

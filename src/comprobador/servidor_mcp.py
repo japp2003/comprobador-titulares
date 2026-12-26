@@ -167,6 +167,8 @@ def confirmar_serie(
         raise ToolError(
             "Esa comprobación ya no existe o la opción no es válida. Llama a comprobar_frase."
         ) from e
+    except (ModeloNoDisponible, httpx.HTTPError) as e:  # si dice que no, se busca otra serie
+        raise ToolError("No responde el modelo local o el INE. Prueba dentro de un rato.") from e
 
 
 @servidor.tool(title="Buscar series del INE", annotations=SOLO_LEE)

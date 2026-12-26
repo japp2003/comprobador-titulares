@@ -49,7 +49,29 @@ python scripts/actualizar_datos.py   # compara con Eurostat y el INE en vivo
 python -m comprobador --evaluar predicciones.jsonl
 ```
 
-### Chat
+### Con Docker
+
+Lo más corto para verlo entero: la página, el agente y la base de datos. Hace falta [Ollama](https://ollama.com) abierto.
+
+```bash
+ollama pull qwen3.5:4b && ollama pull bge-m3    # 5 GB, solo la primera vez
+docker compose up --build                       # http://127.0.0.1:8000
+```
+
+La primera vez tarda unos minutos en crear los vectores; después se guardan. `docker compose down` lo para, y con `-v` los borra.
+
+| Contenedor | Qué hace |
+|---|---|
+| `base` | PostgreSQL con pgvector. No abre ningún puerto |
+| `preparar` | Crea los vectores si faltan y termina |
+| `web` | La página, visible solo desde tu ordenador |
+
+- **Ollama va fuera:** en un Mac, los contenedores no pueden usar la GPU.
+- **En Linux,** Ollama tiene que escuchar fuera de su propia dirección local: `OLLAMA_HOST=0.0.0.0 ollama serve`. Así queda
+  abierto también a tu red: usa el cortafuegos. Para otra dirección, `COMPROBADOR_OLLAMA=http://… docker compose up`.
+- La CI lo arranca con un Ollama de mentira: comprueba que las piezas se hablan, no que acierte.
+
+### Chat sin Docker
 
 Necesita [Ollama](https://ollama.com) abierto. Todo se ejecuta en tu ordenador.
 
@@ -80,7 +102,8 @@ modelo ponga sin que estén en el texto.
 - [ ] Notas metodológicas para detectar lo engañoso
 - [x] Servidor MCP con el verificador, la búsqueda y los datos del INE
 - [x] Agente con LangGraph que une las piezas
-- [ ] Trazas con Langfuse y Docker
+- [x] Docker: página, agente y base de datos con un comando
+- [ ] Trazas con Langfuse
 - [ ] Despliegue en Azure
 
 ## Datos

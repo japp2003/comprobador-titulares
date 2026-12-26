@@ -2,10 +2,12 @@
 
 sh scripts/base_datos.sh arrancar
 python -m comprobador.rag          # convierte tablas y cifras en vectores
+python -m comprobador.rag falta    # solo si faltan o están a medias (lo usa Docker)
 """
 
 import json
 import os
+import sys
 from pathlib import Path
 
 from langchain_ollama import OllamaEmbeddings
@@ -15,6 +17,7 @@ from sqlalchemy.exc import ProgrammingError
 
 from .buscar import Tabla, cargar_catalogo
 from .conceptos import PESO_DETALLE, Concepto, cargar
+from .extraer import SERVIDOR
 
 SOCKET = Path.home() / ".comprobador"
 BASE_DATOS = os.environ.get("COMPROBADOR_BD", f"postgresql+psycopg:///comprobador?host={SOCKET}")
@@ -25,12 +28,16 @@ TABLA_CONCEPTOS = "conceptos_ine"
 PESO_DESCRIPCION = 0.3
 
 
+def _vectores() -> OllamaEmbeddings:
+    return OllamaEmbeddings(model=MODELO, base_url=SERVIDOR)
+
+
 class Semantico:
     """Compara el significado de la frase con el de cada tabla (distancia del coseno)."""
 
     def __init__(self) -> None:
         self.almacen = PGVectorStore.create_sync(
-            PGEngine.from_connection_string(BASE_DATOS), OllamaEmbeddings(model=MODELO), TABLA
+            PGEngine.from_connection_string(BASE_DATOS), _vectores(), TABLA
         )
 
     def buscar(self, frase: str, k: int = 10) -> list[Tabla]:
@@ -53,7 +60,7 @@ def mezclar(tabla: list[float], operacion: list[float] | None) -> list[float]:
 
 def indexar(tablas: list[Tabla], lote: int = 64) -> None:
     """Rehace la tabla de vectores desde cero."""
-    vectores = OllamaEmbeddings(model=MODELO)
+    vectores = _vectores()
     motor = PGEngine.from_connection_string(BASE_DATOS)
     motor.init_vectorstore_table(TABLA, DIMENSIONES, overwrite_existing=True)
     almacen = PGVectorStore.create_sync(motor, vectores, TABLA)
@@ -82,7 +89,7 @@ class SemanticoConceptos:
     def __init__(self) -> None:
         self.almacen = PGVectorStore.create_sync(
             PGEngine.from_connection_string(BASE_DATOS),
-            OllamaEmbeddings(model=MODELO),
+            _vectores(),
             TABLA_CONCEPTOS,
         )
 
@@ -100,7 +107,7 @@ class SemanticoConceptos:
 def indexar_conceptos(conceptos: list[Concepto], lote: int = 128) -> None:
     """Rehace los vectores de las cifras. Aprovecha los de los textos que ya estaban."""
     hechos = _vectores_guardados()
-    vectores = OllamaEmbeddings(model=MODELO)
+    vectores = _vectores()
     motor = PGEngine.from_connection_string(BASE_DATOS)
     nuevos = list(dict.fromkeys(c.texto for c in conceptos if c.texto not in hechos))
     for i in range(0, len(nuevos), lote):
@@ -133,7 +140,23 @@ def contar(tabla: str = TABLA) -> int:
         return c.execute(text(f"select count(*) from {tabla}")).scalar_one()
 
 
-if __name__ == "__main__":
-    indexar(cargar_catalogo())
-    indexar_conceptos(cargar())
+def completa(tabla: str, filas: int) -> bool:
+    """Si se cortó a medias, el número de filas no cuadra y hay que rehacerla."""
+    try:
+        return contar(tabla) == filas
+    except ProgrammingError:  # la primera vez no hay tabla
+        return False
+
+
+def main() -> None:
+    solo_si_falta = "falta" in sys.argv[1:]
+    tablas, conceptos = cargar_catalogo(), cargar()
+    if not (solo_si_falta and completa(TABLA, len(tablas))):
+        indexar(tablas)
+    if not (solo_si_falta and completa(TABLA_CONCEPTOS, len(conceptos))):
+        indexar_conceptos(conceptos)
     print(f"{contar()} tablas y {contar(TABLA_CONCEPTOS)} cifras indexadas")
+
+
+if __name__ == "__main__":
+    main()

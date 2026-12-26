@@ -1,0 +1,7 @@
+# Solo entra lo que usa el Dockerfile: ni claves, ni el historial, ni el entorno.
+*
+!pyproject.toml
+!src
+!datos
+**/__pycache__
+**/*.egg-info

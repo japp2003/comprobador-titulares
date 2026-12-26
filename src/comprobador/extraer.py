@@ -12,7 +12,9 @@ from .buscar import palabras
 from .letras import a_cifras
 from .vocabulario import VOCABULARIO, VOCABULARIO_ECONOMIA
 
-OLLAMA = "http://127.0.0.1:11434/api/chat"
+# Dentro de Docker, Ollama está en otra dirección: la pone compose.yaml.
+SERVIDOR = os.environ.get("COMPROBADOR_OLLAMA", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA = f"{SERVIDOR}/api/chat"
 MODELO = os.environ.get("COMPROBADOR_MODELO", "qwen3.5:4b")
 
 Pais = Literal["ES", "EU27_2020", "DE", "FR", "otro"]

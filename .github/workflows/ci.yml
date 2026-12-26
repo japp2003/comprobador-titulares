@@ -1,4 +1,4 @@
-# Estilo y tests en cada subida. No usa Ollama, la base de datos ni el INE: los tests los simulan.
+# Estilo, tests y arranque con Docker en cada subida.
 name: CI
 
 on:
@@ -9,6 +9,7 @@ permissions:
   contents: read
 
 jobs:
+  # Sin Ollama, base de datos ni INE: los tests los simulan.
   comprobar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -23,3 +24,17 @@ jobs:
       - run: pip install -e ".[dev,rag,mcp]"
       - run: ruff check .
       - run: pytest -q
+
+  # Arranca todo como lo haría otra persona, con un Ollama de mentira: comprueba que las piezas se
+  # hablan, no que el modelo acierte.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tests/ollama_falso.py > ollama.log 2>&1 &
+      - run: docker compose up --build --detach web
+      - run: curl --silent --fail --retry 30 --retry-delay 1 --retry-all-errors --output /dev/null http://127.0.0.1:8000
+      - run: sh tests/humo.sh
+      - if: failure()
+        run: docker compose logs; cat ollama.log

@@ -1,0 +1,48 @@
+# docker compose up --build    y abre http://127.0.0.1:8000
+#
+# Ollama va fuera de Docker: en un Mac, los contenedores no pueden usar la GPU y cada frase tardaría
+# mucho más. Tiene que estar abierto, con qwen3.5:4b y bge-m3 descargados.
+name: verificalacifra
+
+x-programa: &programa
+  build: .
+  image: verificalacifra
+  environment:
+    COMPROBADOR_BD: postgresql+psycopg://comprobador@base/comprobador
+    COMPROBADOR_OLLAMA: ${COMPROBADOR_OLLAMA:-http://host.docker.internal:11434}
+    COMPROBADOR_HOST: 0.0.0.0
+  extra_hosts:
+    - host.docker.internal:host-gateway # hace falta en Linux
+
+services:
+  base:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: comprobador
+      # Sin contraseña porque no abre ningún puerto: solo la ven los otros dos contenedores.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - vectores:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U comprobador
+      interval: 2s
+      retries: 30
+
+  # Crea los vectores la primera vez, unos minutos. Después ve que están y termina enseguida.
+  preparar:
+    <<: *programa
+    command: python -m comprobador.rag falta
+    depends_on:
+      base:
+        condition: service_healthy
+
+  web:
+    <<: *programa
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      preparar:
+        condition: service_completed_successfully
+
+volumes:
+  vectores:

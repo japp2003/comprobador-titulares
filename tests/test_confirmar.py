@@ -122,3 +122,18 @@ def test_la_lectura_distingue_nivel_cambio_y_periodo():
     assert "no cuánto han subido" in redactar.lectura(Indicador.INFLACION, [p, antes], True)[0]
     francia = p.model_copy(update={"geo": "FR"})
     assert redactar.lectura(Indicador.PARO, [p, francia], True)[0].endswith("(España y Francia)")
+
+
+def test_si_falla_la_busqueda_al_decir_que_no_se_explica(monkeypatch):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from comprobador import web
+
+    class Roto:
+        def confirmar(self, hilo, opcion):
+            raise httpx.ConnectError("sin red")
+
+    monkeypatch.setattr(web, "agente", Roto())
+    r = TestClient(web.app).post("/api/confirmar", json={"hilo": "x", "opcion": 0})
+    assert r.status_code == 503 and "INE no responde" in r.json()["detail"]
