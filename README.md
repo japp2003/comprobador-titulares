@@ -14,32 +14,19 @@ Un político da una cifra sobre España. Este chat busca el dato oficial del INE
 3. **La persona confirma qué se va a comparar.** No se le enseña el dato, para no influirle.
 4. **El código lee el dato, hace la cuenta y escribe la respuesta** con plantillas, para que el modelo no invente cifras.
 
-| Pieza | Para qué |
-|---|---|
-| Ollama (`qwen3.5:4b`) | Leer la frase y elegir la serie |
-| RAG: LangChain, `bge-m3` y pgvector | Encontrar series que no comparten palabras con la frase |
-| LangGraph | Volver a buscar y pararse a esperar la confirmación |
-| MCP | Usar el verificador desde otro asistente, como Claude |
-| FastAPI, Docker y GitHub Actions | La página, arrancarla con un comando y probarla en cada subida |
-
 El detalle y las decisiones están en [Cómo funciona](docs/como_funciona.md).
 
-## Resultados
+## Qué hay construido
 
-Con 119 frases nuevas de catorce plenos del Congreso, usadas una sola vez:
-
-| | Resultado |
+| Pieza | Para qué |
 |---|---|
-| Frases con dato del INE que resuelve bien | 29 de 62 (47 %; IC 95 %: 35 % a 59 %) |
-| Frases sin dato del INE en las que se calla | 46 de 57 |
-| Serie, cuenta o veredicto equivocado | 21 de 119 (18 %; IC 95 %: 12 % a 25 %) |
-
-- **«Bien» supone que la persona elige la serie correcta** cuando está entre las propuestas.
-- **La confirmación obligatoria se añadió después**, porque 3 de los 7 veredictos que dio sin preguntar estaban mal. No hace que
-  acierte más: deja ver qué se compara. No se ha medido cuánta gente detectaría una lectura equivocada.
-- Las frases las eligió y revisó un LLM (Claude), no una persona independiente.
-
-Todas las medidas, con sus fallos, están en [Medidas](docs/medidas.md).
+| **Agente** con LangGraph | Busca la serie, lo intenta otra vez si nada sirve y se para a esperar la confirmación |
+| **RAG** con LangChain, `bge-m3` y pgvector | Encuentra series que no comparten palabras con la frase |
+| **Modelo local** con Ollama (`qwen3.5:4b`) | Lee la frase y elige la serie, sin API de pago |
+| **Servidor MCP** | Permite usar el verificador desde otro asistente, como Claude |
+| **Página** con FastAPI | El chat. Puede juzgar con los datos publicados el día en que se dijo la frase |
+| **Docker y GitHub Actions** | Todo arranca con un comando y se prueba en cada subida, con más de 600 tests |
+| **Evaluación** | Más de 400 frases reales, de políticos y de prensa, con intervalos de confianza y los fallos anotados |
 
 ## Probarlo
 
@@ -77,6 +64,26 @@ pytest -q && ruff check .
 
 </details>
 
+## Resultados
+
+Última medida: 119 frases nuevas de catorce plenos del Congreso, usadas una sola vez.
+
+| | Resultado |
+|---|---|
+| Responde como debe: acierta, o se calla cuando el INE no tiene el dato | 76 de 119 (64 %; IC 95 %: 55 % a 72 %) |
+| Solo las que tienen dato del INE: las resuelve bien | 29 de 62 (47 %; IC 95 %: 35 % a 59 %) |
+| Serie, cuenta o veredicto equivocado | 21 de 119 (18 %; IC 95 %: 12 % a 25 %) |
+
+**La primera cifra es más alta porque cuenta los silencios correctos (46 de 57).** La que mide si sabe comprobar una frase es la segunda.
+Con esos errores no sirve para juzgar solo, y por eso confirma siempre antes.
+
+- **«Bien» supone que la persona elige la serie correcta** cuando está entre las propuestas.
+- **La confirmación obligatoria se añadió después**, porque 3 de los 7 veredictos que dio sin preguntar estaban mal. No hace que
+  acierte más: deja ver qué se compara. No se ha medido cuánta gente detectaría una lectura equivocada.
+- Las frases las eligió y revisó un LLM (Claude), no una persona independiente.
+
+Todas las medidas, con sus fallos, están en [Medidas](docs/medidas.md).
+
 ## Lo que no hace
 
 - **Detectar lo engañoso:** puede llamar «correcto» a algo literalmente cierto que confunde.
@@ -88,11 +95,13 @@ pytest -q && ruff check .
 
 Los márgenes de error y otras decisiones discutibles están en [Limitaciones](docs/como_funciona.md#limitaciones).
 
-## Siguiente
+## Con más medios
 
-- Medir los 30 titulares etiquetados, con una persona que los revise.
-- Notas metodológicas para detectar lo engañoso.
-- Trazas con Langfuse y despliegue en Azure.
+Usa un modelo pequeño, de 4.000 millones de parámetros, para que funcione gratis en un portátil con 16 GB de memoria. Muchos de sus
+fallos son de comprensión: qué mide la frase, de qué fecha habla o a qué grupo se refiere.
+
+El siguiente paso sería probar un modelo mayor, en un servidor de pago o en un ordenador con más memoria, y medirlo con frases nuevas.
+**No está probado**, así que no se sabe cuánto mejoraría.
 
 ## Licencia
 
