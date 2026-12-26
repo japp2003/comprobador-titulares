@@ -181,7 +181,7 @@ python -m comprobador E03 E21
 
 54. **Docker: tres contenedores y Ollama fuera** (`compose.yaml`, 2026-12-26). En un Mac los contenedores no usan la GPU. La base no abre
    puertos y por eso va sin contraseña; la página solo se ve desde el ordenador. `preparar` crea los vectores solo si faltan
-   (`rag.completa`). En el Mac del autor no hay Docker: se prueba en la CI con `tests/ollama_falso.py` y `tests/humo.sh`.
+   (`rag.completa`). En el Mac del autor no hay Docker: se prueba en la CI (pasa desde el 2026-12-26) con `tests/ollama_falso.py` y `tests/humo.sh`.
 
 ## Pendiente antes de seguir
 
